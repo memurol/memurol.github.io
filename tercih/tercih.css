@@ -1,7 +1,8 @@
 /* Tercih Raporu sayfası: site.css üzerine */
 :root { --max: 880px; --ok: #1f8a4c; --check: #b7791f; --danger: #c0392b; }
 @media (prefers-color-scheme: dark) { :root { --ok: #5fd08d; --check: #e8b04f; --danger: #ff7b6b; } }
-main.t { padding: 0 0 96px; }
+html, body { overflow-x: clip; }
+main.t { padding: 0 0 112px; }
 .t h2 { font-size: clamp(22px, 4vw, 28px); margin: 56px 0 6px; }
 .t-sub { color: var(--text2); margin: 0 0 18px; }
 .t-small { color: var(--text3); font-size: 14px; margin-top: 14px; }
@@ -102,10 +103,10 @@ details.t-faq p { margin: 0; padding: 0 18px 16px; color: var(--text2); }
 .rule-danger { border-left: 4px solid var(--danger); } .rule-check { border-left: 4px solid var(--check); } .rule-brand { border-left: 4px solid var(--brand); } .rule-ok { border-left: 4px solid var(--ok); }
 
 /* ödeme sayfası */
-.t-sheet { border: 0; padding: 0; width: min(560px, 100%); max-height: 92vh; border-radius: 22px; background: var(--surface); color: var(--text); }
+.t-sheet { border: 0; padding: 0; width: min(560px, 100%); max-height: 92dvh; overflow-y: auto; -webkit-overflow-scrolling: touch; border-radius: 22px; background: var(--surface); color: var(--text); }
 .t-sheet::backdrop { background: rgba(8,20,40,.55); }
 @media (max-width: 600px) { .t-sheet { margin: auto 0 0; width: 100%; max-width: 100%; border-radius: 22px 22px 0 0; } }
-.t-sheet-in { padding: 24px 22px 28px; position: relative; }
+.t-sheet-in { padding: 24px 22px calc(28px + env(safe-area-inset-bottom)); position: relative; }
 .t-x { position: absolute; right: 12px; top: 10px; width: 44px; height: 44px; border: 0; background: var(--soft); border-radius: 50%; font-size: 24px; cursor: pointer; color: var(--text); }
 .t-iban { background: var(--soft); border-radius: 14px; padding: 14px 16px; margin: 12px 0; }
 .t-iban code { display: block; font-size: 17px; font-weight: 600; letter-spacing: .02em; word-break: break-all; font-family: inherit; }
@@ -141,9 +142,12 @@ details.t-faq p { margin: 0; padding: 0 18px 16px; color: var(--text2); }
 .t-assure li::before { content: "✓"; position: absolute; left: 0; color: var(--ok); font-weight: 700; }
 .t-contact-row { display: flex; gap: 10px; flex-wrap: wrap; }
 .t-contact-row .btn { flex: 1; min-width: 160px; }
-.t-wa-bubble { position: fixed; right: 18px; bottom: 18px; z-index: 6; height: 54px; padding: 0 18px 0 14px; border-radius: 999px; background: #25d366; color: #fff; display: flex; align-items: center; gap: 8px; text-decoration: none; font-weight: 600; box-shadow: 0 10px 24px -6px rgba(0,0,0,.35); }
+.t-wa-bubble { position: fixed; right: 18px; bottom: max(18px, env(safe-area-inset-bottom)); z-index: 6; height: 54px; padding: 0 18px 0 14px; border-radius: 999px; background: #25d366; color: #fff; display: flex; align-items: center; gap: 8px; text-decoration: none; font-weight: 600; box-shadow: 0 10px 24px -6px rgba(0,0,0,.35); transition: bottom .2s ease; }
 .t-wa-bubble svg { width: 26px; height: 26px; }
-@media (max-width: 700px) { .t-wa-bubble { bottom: 92px; right: 14px; height: 48px; padding: 0 14px 0 12px; font-size: 14px; } }
+@media (max-width: 700px) {
+  .t-wa-bubble { bottom: max(16px, env(safe-area-inset-bottom)); right: 14px; height: 48px; padding: 0 14px 0 12px; font-size: 14px; }
+  body:has(.t-fab.show) .t-wa-bubble { bottom: calc(max(16px, env(safe-area-inset-bottom)) + 68px); }
+}
 
 /* huni: önce analiz, sonra öneri */
 .btn-lg { min-height: 58px; font-size: 18px; padding: 0 26px; }
@@ -206,3 +210,92 @@ details.t-others summary { cursor: pointer; padding: 14px 16px; font-weight: 600
 .t-topbar a { color: #0b3a8f; font-weight: 700; white-space: nowrap; }
 .t-wait { margin: 0 0 16px; padding: 14px 16px; border-radius: 14px; background: color-mix(in srgb, var(--check) 12%, transparent); border: 1px solid color-mix(in srgb, var(--check) 40%, transparent); }
 .t-wait ol { margin: 8px 0 0; padding-left: 20px; display: grid; gap: 4px; }
+
+/* mobil görünüm iyileştirmeleri */
+@media (max-width: 600px) {
+  body { font-size: 16px; }
+  .wrap { padding: 0 16px; }
+  header.site .wrap { min-height: 58px; gap: 8px; flex-wrap: nowrap; }
+  .brand { font-size: 19px; gap: 8px; }
+  .brand img { width: 34px; }
+  nav.site { gap: 2px; flex-wrap: nowrap; }
+  nav.site a { padding: 7px 9px; font-size: 13.5px; white-space: nowrap; }
+
+  .t-hero { padding: 26px 0 28px; }
+  .t-pill { font-size: 13px; padding: 5px 11px; margin-bottom: 12px; }
+  .t-hero h1 { font-size: clamp(26px, 7.2vw, 34px); max-width: 100%; margin-bottom: 10px; }
+  .t-hero .lead { font-size: 16px; line-height: 1.55; margin-bottom: 18px; }
+  .t-cta-row { margin: 0 0 18px; gap: 8px; }
+  .t-cta-row .btn { width: 100%; }
+  .t-cta-note { width: 100%; text-align: center; font-size: 13.5px; }
+  .t-hero-ask { margin-top: 12px; text-align: center; font-size: 14px; }
+  .t-trust { gap: 8px; margin-top: 16px; }
+  .t-trust li { padding: 10px 8px; border-radius: 12px; text-align: center; }
+  .t-trust b { font-size: 19px; }
+  .t-trust span { font-size: 12px; line-height: 1.3; }
+  .t-count { margin-top: 14px; font-size: 14px; text-align: center; }
+
+  .t h2 { margin: 40px 0 6px; font-size: 22px; }
+  .t-hero + #basla h2 { margin-top: 28px; }
+  .t-sub { font-size: 15px; margin-bottom: 14px; }
+  .card { padding: 18px 16px; }
+
+  .t-wizard { padding: 18px 16px; }
+  .t-progress { margin-bottom: 16px; }
+  .t-q { font-size: 20px; }
+  .t-hint { font-size: 14px; margin-bottom: 14px; }
+  .t-opt { padding: 12px 14px; font-size: 16px; min-height: 54px; }
+  .t-opt small { font-size: 13px; }
+  .t-field { font-size: 17px; min-height: 52px; padding: 10px 14px; }
+  .t-chips { max-height: 240px; gap: 7px; -webkit-overflow-scrolling: touch; }
+  .t-chip { padding: 7px 12px; font-size: 14px; min-height: 38px; }
+  .t-nav { margin-top: 18px; gap: 10px; }
+  .t-nav .btn { min-height: 48px; font-size: 16px; padding: 0 18px; }
+  .t-nav .btn-primary { max-width: none; }
+
+  .t-result { padding: 18px 16px; }
+  .t-result h3 { font-size: 20px; }
+  .t-track { gap: 4px; margin-bottom: 12px; }
+  .t-track li { font-size: 11.5px; padding-top: 28px; }
+  .t-tiers { gap: 8px; margin: 14px 0; }
+  .t-tier { padding: 12px 8px; text-align: center; }
+  .t-tier b { font-size: 24px; }
+  .t-tier span { font-size: 12.5px; }
+  .t-rows li { font-size: 14px; gap: 8px; padding: 10px 0; }
+  .t-summary { font-size: 14px; gap: 4px 10px; }
+
+  /* Mobil paket kartları: 3 dar sütun yerine rahat dokunulan dikey kartlar */
+  .t-tiercards { grid-template-columns: 1fr; gap: 10px; margin: 16px 0 12px; }
+  .t-tc {
+    display: grid;
+    grid-template-columns: 1fr auto;
+    align-items: start;
+    gap: 4px 12px;
+    min-height: 0;
+    padding: 16px 14px;
+  }
+  .t-tc.rec { padding-top: 22px; }
+  .t-tc.rec .badge { left: 14px; transform: none; top: -11px; }
+  .t-tc-name { grid-column: 1; font-size: 17px; }
+  .t-tc-price { grid-column: 2; grid-row: 1 / 3; align-self: center; font-size: 23px; white-space: nowrap; }
+  .t-tc-list { grid-column: 1; font-size: 13.5px; gap: 3px; }
+  .t-detail { padding: 14px; }
+  .t-detail ul { font-size: 14px; }
+
+  .btn-lg { min-height: 54px; font-size: 17px; padding: 0 20px; }
+  details.t-faq summary { padding: 14px 15px; font-size: 15.5px; }
+  details.t-faq p { padding: 0 15px 14px; font-size: 14.5px; }
+
+  /* Ödeme çekmecesi: IBAN ve kopyala satırları mobilde tek satırda taşmasın */
+  .t-sheet-in { padding: 20px 16px calc(24px + env(safe-area-inset-bottom)); }
+  .t-order { padding: 12px 14px; }
+  .t-order b { font-size: 17px; }
+  .t-amount { font-size: 22px; }
+  .t-bank { padding: 4px 12px; }
+  .t-kv { grid-template-columns: 1fr auto; gap: 3px 10px; padding: 10px 0; }
+  .t-kv span { grid-column: 1 / -1; font-size: 12.5px; }
+  .t-kv b { font-size: 15px; word-break: break-word; }
+  .t-copy { padding: 7px 12px; min-height: 38px; }
+  .t-contact-row .btn { min-width: 100%; }
+  footer.site { padding-bottom: 96px; font-size: 13px; }
+}

@@ -53,3 +53,17 @@ select.t-field { appearance: auto; }
   .r-list thead { display: table-header-group; }
 }
 .r-actions { position: sticky; top: 8px; z-index: 3; margin: -8px 0 16px; }
+
+/* mobil önizleme (PDF çıktısına dokunmaz) */
+@media screen and (max-width: 680px) {
+  .panel { padding: 18px 0 8px; }
+  .panel h1 { font-size: 24px; }
+  #report { margin: 16px 12px 64px; padding: 18px 14px; border-radius: 14px; }
+  .r-head { flex-wrap: wrap; gap: 8px; }
+  .r-title { font-size: 20px; margin-top: 12px; }
+  .r-sum { grid-template-columns: repeat(2, 1fr); gap: 8px; }
+  .r-prof td:nth-child(odd) { width: auto; white-space: nowrap; }
+  .r-list { display: block; overflow-x: auto; -webkit-overflow-scrolling: touch; }
+  .r-list th, .r-list td { white-space: nowrap; }
+  .r-list td:nth-child(3) { white-space: normal; min-width: 170px; }
+}
