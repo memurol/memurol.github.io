@@ -1,22 +1,8 @@
 /* MemurOl Tercih Raporu sayfası. Mobil uygulamadan bağımsızdır; Supabase'ten yalnızca herkese açık atama verisini okur. */
 (() => {
   // ------------------------------------------------------------------ AYARLAR (ödeme bilgileri buradan değişir)
-  const CONFIG = {
-    iban: '', // ör. 'TR00 0000 0000 0000 0000 0000 00'
-    ibanName: '', // hesap sahibi
-    whatsapp: '', // ülke koduyla, boşluksuz: 905xxxxxxxxx
-    supabaseUrl: 'https://rhddiohcsjpcmqgrtoky.supabase.co',
-    supabaseKey: 'sb_publishable_ZOhHIu2uqjKmIssxjJQNCA_A5905xdU', // herkese açık anahtar (uygulamada da gömülü)
-    opens: '2026-12-17T00:00:00+03:00',
-    closes: '2026-12-24T23:59:00+03:00',
-  };
-
-  const PLANS = [
-    { id: 'rapor', name: 'Tercih Raporu', price: 149, for: 'Listesini kendisi kurmak isteyene', items: ['Bölümüne ve puan türüne uyan kadrolar', 'Geçmiş taban puanıyla şans: güçlü, sınırda, zor', 'Seçtiğin şehirlere göre filtre', 'Kadro kodlarıyla PDF rapor'] },
-    { id: 'premium', name: 'Premium', price: 249, badge: 'En çok tercih edilen', best: true, for: 'Hazır ve doğru sıralı liste isteyene', items: ['Tercih Raporu\'ndaki her şey', 'Akıllı sıralama: 30 tercihlik hazır liste', 'Güvenli sıralama: en az 3 güvence tercihi', 'Özel şartlı kadrolar ayrıca işaretlenir', 'Son güne kadar 1 kez liste güncelleme'] },
-    { id: 'pro', name: 'Profesyonel', price: 399, for: 'Her adımda yanında biri olsun isteyene', items: ['Premium\'daki her şey', 'Tercih dönemi boyunca WhatsApp\'tan soru-cevap', 'Sınırsız liste güncelleme', 'AİS\'e girmeden önce son kontrol', 'Öncelikli hazırlama'] },
-    { id: 'soru', name: 'Soru-Cevap', price: 79, for: 'Sadece aklındaki soruları sormak isteyene', items: ['3 soruya yazılı yanıt', 'WhatsApp\'tan, 24 saat içinde', 'Nitelik kodu, sıralama, AİS adımları'] },
-  ];
+  const CONFIG = window.MO_CONFIG;
+  const PLANS = window.MO_PLANS;
 
   const IL = 'Adana,Adıyaman,Afyonkarahisar,Ağrı,Aksaray,Amasya,Ankara,Antalya,Ardahan,Artvin,Aydın,Balıkesir,Bartın,Batman,Bayburt,Bilecik,Bingöl,Bitlis,Bolu,Burdur,Bursa,Çanakkale,Çankırı,Çorum,Denizli,Diyarbakır,Düzce,Edirne,Elazığ,Erzincan,Erzurum,Eskişehir,Gaziantep,Giresun,Gümüşhane,Hakkari,Hatay,Iğdır,Isparta,İstanbul,İzmir,Kahramanmaraş,Karabük,Karaman,Kars,Kastamonu,Kayseri,Kırıkkale,Kırklareli,Kırşehir,Kilis,Kocaeli,Konya,Kütahya,Malatya,Manisa,Mardin,Mersin,Muğla,Muş,Nevşehir,Niğde,Ordu,Osmaniye,Rize,Sakarya,Samsun,Siirt,Sinop,Sivas,Şanlıurfa,Şırnak,Tekirdağ,Tokat,Trabzon,Tunceli,Uşak,Van,Yalova,Yozgat,Zonguldak'.split(',');
   const SCORE = { 'Ortaöğretim': 'P94', 'Ön lisans': 'P93', 'Lisans': 'P3', 'Yüksek lisans': 'P3' };
@@ -222,17 +208,56 @@
   function openPay() {
     const p = PLANS.find((x) => x.id === st.plan);
     const ready = CONFIG.iban && CONFIG.whatsapp;
-    $('#payBody').innerHTML = `<p class="t-hint" style="margin:0">Seçtiğin paket</p><h3 style="margin:2px 0 0;font-size:22px">${p.name} · ${tl(p.price)}</h3>
-      <p style="margin:14px 0 0">Sipariş kodun: <span class="t-code">${st.code}</span></p>
-      ${ready ? `<ol class="t-paysteps"><li><b>${tl(p.price)}</b> tutarını aşağıdaki IBAN'a gönder.</li><li>Açıklamaya sipariş kodunu (<b>${st.code}</b>) yaz.</li><li>Aşağıdaki butonla dekontu WhatsApp'tan gönder.</li></ol>
-      <div class="t-iban"><span class="t-hint">Alıcı: ${esc(CONFIG.ibanName)}</span><code id="ibanTxt">${esc(CONFIG.iban)}</code><button type="button" class="t-copy" id="copyIban">IBAN'ı kopyala</button></div>
-      <a class="btn btn-wa" target="_blank" rel="noopener" href="https://wa.me/${CONFIG.whatsapp}?text=${encodeURIComponent(waText())}">Dekontu WhatsApp'tan gönder</a>
-      <p class="t-small">Ödemen onaylanınca raporun ${st.plan === 'soru' ? 'sorularının yanıtı' : ''} 24 saat içinde WhatsApp'tan gönderilir. Kılavuz henüz yayımlanmadıysa yayımlandığı gün hazırlanır.</p>`
+    const cityTxt = st.cities.includes('*') ? 'Tüm Türkiye' : st.cities.join(', ');
+    const copyRow = (label, value, shown = value) => `<div class="t-kv"><span>${label}</span><b>${esc(shown)}</b><button type="button" class="t-copy" data-copy="${esc(value)}">Kopyala</button></div>`;
+    $('#payBody').innerHTML = `
+      <p class="t-eyebrow">Sipariş özeti</p>
+      <div class="t-order">
+        <div><b>${esc(p.name)}</b><span class="t-hint">${esc(p.for)}</span></div>
+        <div class="t-amount">${tl(p.price)}</div>
+      </div>
+      ${st.done && st.plan !== 'soru' ? `<p class="t-hint t-for">Rapor: ${esc(st.name)} · ${esc(st.edu)} · ${esc(st.program)} · KPSS ${SCORE[st.edu]} ${esc(st.score)} · ${esc(cityTxt)}</p>` : ''}
+      ${ready ? `
+      <p class="t-eyebrow">1 · Havale / EFT yap</p>
+      <div class="t-bank">
+        ${copyRow('Alıcı', CONFIG.ibanName)}
+        ${copyRow('IBAN', CONFIG.iban.replace(/\s/g, ''), CONFIG.iban)}
+        ${copyRow('Tutar', String(p.price), tl(p.price))}
+        ${copyRow('Açıklama', st.code)}
+        ${CONFIG.bank ? `<p class="t-hint" style="margin:6px 0 0">${esc(CONFIG.bank)}</p>` : ''}
+      </div>
+      <p class="t-hint">Açıklamaya mutlaka sipariş kodunu (<b>${st.code}</b>) yaz; ödemen bu kodla eşleşir.</p>
+      <p class="t-eyebrow">2 · Dekontu gönder</p>
+      <label class="t-consent"><input type="checkbox" id="agree"> <span><a href="sozlesme/#on-bilgilendirme" target="_blank">Ön bilgilendirme formunu</a> ve <a href="sozlesme/#mesafeli-satis" target="_blank">mesafeli satış sözleşmesini</a> okudum, kabul ediyorum.</span></label>
+      <a class="btn btn-wa" id="waBtn" aria-disabled="true" target="_blank" rel="noopener" href="https://wa.me/${CONFIG.whatsapp}?text=${encodeURIComponent(waText())}">${WA_ICON} Dekontu WhatsApp'tan gönder</a>
+      <ul class="t-assure">
+        <li>Ödemen ${CONFIG.hours.toLocaleLowerCase('tr')} saatleri içinde kısa sürede onaylanır.</li>
+        <li>${st.plan === 'soru' ? 'Sorularının yanıtı' : 'Raporun'} onaydan sonra 24 saat içinde WhatsApp'tan gelir${st.plan === 'soru' ? '' : '; kılavuz yayımlanmadıysa yayımlandığı gün hazırlanır'}.</li>
+        <li>Rapor teslim edilmeden önce vazgeçersen ücretin tamamı iade edilir. <a href="sozlesme/#iade" target="_blank">İade koşulları</a></li>
+      </ul>`
       : `<p class="note">Ödeme kanalı çok yakında açılıyor. Bilgilerin bu cihazda kayıtlı; birazdan tekrar dene.</p>`}`;
-    const c = $('#copyIban');
-    if (c) c.onclick = (e) => { e.preventDefault(); navigator.clipboard?.writeText(CONFIG.iban.replace(/\s/g, '')); c.textContent = 'Kopyalandı'; };
+    $('#payBody').querySelectorAll('[data-copy]').forEach((c) => (c.onclick = (e) => { e.preventDefault(); navigator.clipboard?.writeText(c.dataset.copy); c.textContent = 'Kopyalandı'; setTimeout(() => (c.textContent = 'Kopyala'), 1600); }));
+    const agree = $('#agree'), wa = $('#waBtn');
+    if (agree) {
+      agree.onchange = () => wa.setAttribute('aria-disabled', !agree.checked);
+      wa.onclick = (e) => { if (!agree.checked) { e.preventDefault(); agree.closest('label').classList.add('shake'); setTimeout(() => agree.closest('label').classList.remove('shake'), 500); } };
+    }
     $('#pay').showModal();
   }
+
+  const WA_ICON = '<svg width="22" height="22" viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M12 2a10 10 0 0 0-8.6 15.1L2 22l5-1.3A10 10 0 1 0 12 2Zm0 18.2c-1.5 0-3-.4-4.3-1.2l-.3-.2-3 .8.8-2.9-.2-.3A8.2 8.2 0 1 1 12 20.2Zm4.5-6.1c-.2-.1-1.5-.7-1.7-.8-.2-.1-.4-.1-.6.1l-.8 1c-.1.2-.3.2-.5.1a6.7 6.7 0 0 1-3.3-2.9c-.3-.4.3-.4.7-1.3.1-.2 0-.3 0-.4l-.8-1.8c-.2-.5-.4-.4-.6-.4h-.5c-.2 0-.5.1-.7.3-.2.3-.9.9-.9 2.2s1 2.5 1.1 2.7c.1.2 1.9 2.9 4.6 4 1.7.7 2.4.8 3.2.6.5-.1 1.5-.6 1.7-1.2.2-.6.2-1.1.2-1.2-.1-.1-.3-.2-.5-.3Z"/></svg>';
+
+  // iletişim: WhatsApp balonu + iletişim kartı
+  const contactWa = (msg) => `https://wa.me/${CONFIG.whatsapp}?text=${encodeURIComponent(msg)}`;
+  if (CONFIG.whatsapp) {
+    const bub = document.createElement('a');
+    bub.className = 't-wa-bubble'; bub.target = '_blank'; bub.rel = 'noopener'; bub.setAttribute('aria-label', "WhatsApp'tan yaz");
+    bub.href = contactWa('Merhaba, MemurOl tercih raporu hakkında bilgi almak istiyorum.'); bub.innerHTML = WA_ICON;
+    document.body.appendChild(bub);
+  }
+  $('#contact').innerHTML = `<h3>Bize ulaş</h3><p class="t-hint">${esc(CONFIG.hours)}. Tercih döneminde mesajlara hızlı dönüyoruz.</p>
+    <div class="t-contact-row">${CONFIG.whatsapp ? `<a class="btn btn-wa" target="_blank" rel="noopener" href="${contactWa('Merhaba, bir sorum var:')}">${WA_ICON} WhatsApp</a>` : ''}
+    <a class="btn btn-ghost" href="mailto:${CONFIG.email}?subject=${encodeURIComponent('MemurOl Tercih Raporu')}">E-posta gönder</a></div>`;
 
   // ------------------------------------------------------------------ rehber + sss
   $('#guideSteps').innerHTML = D.steps.map((s) => `<li><b>${esc(s.title)}</b> <span class="t-hint">(${esc(s.where)})</span><br>${esc(s.body.replace(/Tercih Robotu/g, 'Tercih raporu'))}</li>`).join('');
