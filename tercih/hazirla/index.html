@@ -29,26 +29,45 @@
 <script>
 (() => {
   const b64 = (s) => Uint8Array.from(atob(s), (c) => c.charCodeAt(0));
-  const K = 'mo_hazirla_pw';
-  async function open(pw) {
-    const L = window.MO_LOCK, enc = new TextEncoder();
-    const base = await crypto.subtle.importKey('raw', enc.encode(pw), 'PBKDF2', false, ['deriveKey']);
-    const key = await crypto.subtle.deriveKey({ name: 'PBKDF2', salt: b64(L.salt), iterations: 310000, hash: 'SHA-256' }, base, { name: 'AES-GCM', length: 256 }, false, ['decrypt']);
+  const tob64 = (buf) => btoa(String.fromCharCode(...new Uint8Array(buf)));
+  const KK = 'mo_hazirla_key', L = window.MO_LOCK;
+  const gate = document.getElementById('gate'), f = document.getElementById('gateForm'), err = document.getElementById('gateErr');
+  async function keyFromPw(pw) {
+    const base = await crypto.subtle.importKey('raw', new TextEncoder().encode(pw), 'PBKDF2', false, ['deriveKey']);
+    return crypto.subtle.deriveKey({ name: 'PBKDF2', salt: b64(L.salt), iterations: 310000, hash: 'SHA-256' }, base, { name: 'AES-GCM', length: 256 }, true, ['decrypt']);
+  }
+  async function unlock(key, remember) {
     const plain = await crypto.subtle.decrypt({ name: 'AES-GCM', iv: b64(L.iv) }, key, b64(L.ct));
+    if (remember) localStorage.setItem(KK, JSON.stringify({ salt: L.salt, k: tob64(await crypto.subtle.exportKey('raw', key)) }));
     const { html, js } = JSON.parse(new TextDecoder().decode(plain));
-    document.getElementById('gate').remove();
+    gate.remove();
     document.getElementById('app').outerHTML = html;
     const sc = document.createElement('script'); sc.textContent = js; document.body.appendChild(sc);
   }
-  const f = document.getElementById('gateForm'), err = document.getElementById('gateErr');
+  const showGate = (msg = '') => { gate.hidden = false; err.textContent = msg; };
   f.onsubmit = async (e) => {
     e.preventDefault(); err.textContent = 'Açılıyor…';
-    const pw = document.getElementById('pw').value.trim();
-    try { await open(pw); if (document.getElementById('remember').checked) localStorage.setItem(K, pw); }
+    try { await unlock(await keyFromPw(document.getElementById('pw').value.trim()), document.getElementById('remember').checked); }
     catch { err.textContent = 'Şifre yanlış.'; }
   };
-  const saved = localStorage.getItem(K);
-  if (saved) open(saved).catch(() => localStorage.removeItem(K));
+  localStorage.removeItem('mo_hazirla_pw');
+  // 1) giriş linki: .../hazirla/#k=ŞİFRE (iz bırakmamak için adres çubuğundan hemen silinir)
+  const m = location.hash.match(/k=([^&]+)/);
+  if (m) {
+    history.replaceState(null, '', location.pathname);
+    gate.hidden = true;
+    keyFromPw(decodeURIComponent(m[1])).then((k) => unlock(k, true)).catch(() => showGate('Giriş linki geçersiz.'));
+    return;
+  }
+  // 2) bu cihazda kayıtlı anahtar: şifre sormadan anında açılır
+  try {
+    const saved = JSON.parse(localStorage.getItem(KK) || 'null');
+    if (saved && saved.salt === L.salt) {
+      gate.hidden = true;
+      crypto.subtle.importKey('raw', b64(saved.k), 'AES-GCM', false, ['decrypt']).then((k) => unlock(k, false)).catch(() => { localStorage.removeItem(KK); showGate(); });
+      return;
+    }
+  } catch {}
 })();
 </script>
 </body>
