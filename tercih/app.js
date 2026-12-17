@@ -19,6 +19,12 @@
   if (!st.code) st.code = 'MO-' + Math.random().toString(36).slice(2, 6).toUpperCase();
   const save = () => localStorage.setItem(KEY, JSON.stringify(st));
 
+  // ------------------------------------------------------------------ kılavuz durumu: veri yoksa ön sipariş modu
+  let HAS_DATA = null;
+  const dataCheck = fetch(`${CONFIG.supabaseUrl}/rest/v1/atama_periods?select=id&limit=1`, { headers: { apikey: CONFIG.supabaseKey } })
+    .then((r) => r.json()).then((j) => (HAS_DATA = Array.isArray(j) && j.length > 0)).catch(() => (HAS_DATA = false))
+    .then(() => { $('#presale').hidden = HAS_DATA; });
+
   // ------------------------------------------------------------------ dönem / geri sayım
   (function phase() {
     const now = Date.now(), o = Date.parse(CONFIG.opens), c = Date.parse(CONFIG.closes);
@@ -173,8 +179,10 @@
     } else if (a && !a.total) {
       body = `<h3>${esc(st.name)}, seçimlerinde uygun kadro çıkmadı</h3>${summary}<p>Bölümün ya da şehirlerin çok dar olabilir. Raporda sana yakın alternatifleri ve şehir önerilerini çıkarırız.</p>`;
     } else {
-      body = `<h3>${esc(st.name)}, ön kaydın hazır</h3>${summary}
-        <p>${failed ? 'Kadro verisine şu an ulaşılamadı.' : "ÖSYM kadro tablolarını henüz yayımlamadı."} Tablolar yayımlandığı anda kadrolar sistemimize otomatik yüklenir; <b>ön kayıt yaptıranların raporu ilk hazırlanır.</b></p>`;
+      body = `<h3>${esc(st.name)}, bilgilerin kaydedildi ✓</h3>${summary}
+        <p>${failed ? 'Kadro verisine şu an ulaşılamadı.' : 'ÖSYM kadro tablolarını henüz yayımlamadı.'} Tablolar yayımlandığı anda kadrolar sistemimize otomatik yüklenir.</p>
+        <ul class="t-checks"><li><b>Ön sipariş verenlerin raporu ilk hazırlanır</b>, tercih süresi kısa</li><li>Kılavuz yayımlanmazsa ya da teslimden önce vazgeçersen <b>ücretin tamamı iade</b></li><li>Raporun kılavuz günü WhatsApp'ına gelir</li></ul>
+        <a class="btn btn-ghost btn-block" href="#" data-help="haber">Ödeme yapmadan sıraya gir: kılavuz çıkınca haber ver</a>`;
     }
     const rec = recommend(a);
     const tiers = ['rapor', 'premium', 'pro'].map((id) => PLANS.find((p) => p.id === id));
@@ -203,7 +211,7 @@
       const P = PLANS.find((p) => p.id === st.plan);
       box.querySelectorAll('.t-tc').forEach((c) => c.setAttribute('aria-checked', c.dataset.plan === st.plan));
       $('#planDetail').innerHTML = `<b>${esc(P.name)} içinde neler var?</b><ul>${P.items.map((i) => `<li>${esc(i)}</li>`).join('')}</ul>`;
-      const b = $('#buyBtn'); b.dataset.pick = P.id; b.textContent = `${P.name} raporumu al · ${tl(P.price)}`;
+      const b = $('#buyBtn'); b.dataset.pick = P.id; b.textContent = a && a.total ? `${P.name} raporumu al · ${tl(P.price)}` : `${P.name} ön siparişi ver · ${tl(P.price)}`;
     };
     box.querySelectorAll('.t-tc').forEach((c) => (c.onclick = () => { st.plan = c.dataset.plan; save(); sync(); }));
     sync();
@@ -239,7 +247,8 @@
 
   function waText() {
     const p = PLANS.find((x) => x.id === st.plan);
-    const lines = [`Merhaba, MemurOl ${p.name} (${tl(p.price)}) için ödeme yaptım.`, `Sipariş kodu: ${st.code}`];
+    const pre = HAS_DATA === false && st.plan !== 'soru' ? ' ön sipariş' : '';
+    const lines = [`Merhaba, MemurOl ${p.name} (${tl(p.price)})${pre} için ödeme yaptım.`, `Sipariş kodu: ${st.code}`];
     if (st.done) lines.push('', `Ad: ${st.name}`, `Öğrenim: ${st.edu}`, `Bölüm: ${st.program}`, `Puan: KPSS ${SCORE[st.edu]} ${st.score}`, `Şehirler: ${st.cities.includes('*') ? 'Tüm Türkiye' : st.cities.join(', ')}`, `Öncelik: ${{ yerles: 'Bir yere yerleşmek', denge: 'Dengeli', yer: 'İstediğim şehir' }[st.priority] || '-'}`);
     if (st.plan === 'soru') lines.push('', 'Sorularım:', '1) ', '2) ', '3) ');
     lines.push('', 'Dekontu ekliyorum.');
@@ -290,10 +299,38 @@
 
   // iletişim: WhatsApp balonu + iletişim kartı
   const contactWa = (msg) => `https://wa.me/${CONFIG.whatsapp}?text=${encodeURIComponent(msg)}`;
+  const profileLines = () => (st.done ? ['', `Öğrenim: ${st.edu}`, `Bölüm: ${st.program}`, `Puan: KPSS ${SCORE[st.edu]} ${st.score}`, `Şehirler: ${st.cities.includes('*') ? 'Tüm Türkiye' : st.cities.join(', ')}`] : []);
+  const HELP = {
+    soru: () => contactWa('Merhaba, tercih hakkında kısa bir sorum var:\n'),
+    haber: () => contactWa(['Merhaba, KPSS 2026/2 kılavuzu yayımlanınca tercih raporu için bana haber verir misiniz?', ...profileLines()].join('\n')),
+  };
+  /** WhatsApp'a yönlendirmeden önce ne istediğini seçtirir: hızlı soru, haber ver, rapor */
+  function openHelp() {
+    const item = (href, ic, t, sub, attrs = '') => `<a class="t-help-opt" href="${href}" ${attrs}><span class="t-help-ic">${ic}</span><span><b>${t}</b><small>${sub}</small></span><span aria-hidden="true">›</span></a>`;
+    $('#payBody').innerHTML = `
+      <p class="t-eyebrow">WhatsApp destek</p>
+      <h3 style="margin:0 0 4px">Nasıl yardımcı olalım?</h3>
+      <p class="t-hint">${esc(CONFIG.hours)} · Mesajlara hızlı dönüyoruz.</p>
+      <div class="t-help">
+        ${item(HELP.soru(), '💬', 'Kısa bir sorum var', 'Ücretsiz · WhatsApp\'tan yaz', 'target="_blank" rel="noopener"')}
+        ${item('#basla', '📋', 'Bana özel tercih listesi istiyorum', '1 dakikalık ücretsiz ön analizle başla', 'data-go')}
+        ${HAS_DATA === false ? item(HELP.haber(), '🔔', 'Kılavuz çıkınca haber ver', 'Ödeme yok · sıraya gir', 'target="_blank" rel="noopener"') : ''}
+      </div>
+      <p class="t-small">Kendi durumuna özel ayrıntılı inceleme (nitelik kodu, sıralama, AİS kontrolü) Soru-Cevap paketiyle (${tl(PLANS.find((x) => x.id === 'soru').price)}) yapılır.</p>`;
+    $('#payBody').querySelector('[data-go]').onclick = (e) => { e.preventDefault(); $('#pay').close(); $('#basla').scrollIntoView({ behavior: 'smooth' }); };
+    $('#pay').showModal();
+  }
+  document.addEventListener('click', (e) => {
+    const h = e.target.closest('[data-help]');
+    if (!h) return;
+    const k = h.dataset.help;
+    if (k && HELP[k]) { h.href = HELP[k](); h.target = '_blank'; h.rel = 'noopener'; return; }
+    e.preventDefault(); openHelp();
+  });
   if (CONFIG.whatsapp) {
     const bub = document.createElement('a');
-    bub.className = 't-wa-bubble'; bub.target = '_blank'; bub.rel = 'noopener'; bub.setAttribute('aria-label', "WhatsApp'tan yaz");
-    bub.href = contactWa('Merhaba, MemurOl tercih raporu hakkında bilgi almak istiyorum.'); bub.innerHTML = WA_ICON;
+    bub.className = 't-wa-bubble'; bub.href = '#'; bub.dataset.help = ''; bub.setAttribute('aria-label', "WhatsApp'tan yaz");
+    bub.innerHTML = `${WA_ICON}<span>Soru sor</span>`;
     document.body.appendChild(bub);
   }
   $('#contact').innerHTML = `<h3>Bize ulaş</h3><p class="t-hint">${esc(CONFIG.hours)}. Tercih döneminde mesajlara hızlı dönüyoruz.</p>
@@ -310,5 +347,5 @@
   const fab = $('#fab');
   new IntersectionObserver(([e]) => fab.classList.toggle('show', !e.isIntersecting && !st.done)).observe($('#basla'));
 
-  if (st.done) finish(); else render();
+  if (st.done) dataCheck.then(finish); else render();
 })();
