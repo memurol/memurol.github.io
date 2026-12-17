@@ -144,3 +144,24 @@ details.t-faq p { margin: 0; padding: 0 18px 16px; color: var(--text2); }
 .t-wa-bubble { position: fixed; right: 18px; bottom: 18px; z-index: 6; width: 58px; height: 58px; border-radius: 50%; background: #25d366; color: #fff; display: grid; place-items: center; box-shadow: 0 10px 24px -6px rgba(0,0,0,.35); }
 .t-wa-bubble svg { width: 30px; height: 30px; }
 @media (max-width: 700px) { .t-wa-bubble { bottom: 92px; right: 14px; width: 52px; height: 52px; } }
+
+/* huni: önce analiz, sonra öneri */
+.btn-lg { min-height: 58px; font-size: 18px; padding: 0 26px; }
+.t-cta-note { align-self: center; color: #c7d6f5; font-size: 15px; }
+.t-hero + #basla h2 { margin-top: 36px; }
+.t-track { list-style: none; padding: 0; margin: 0 0 14px; display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px; counter-reset: k; }
+.t-track li { counter-increment: k; font-size: 13px; font-weight: 600; color: var(--text3); text-align: center; padding-top: 30px; position: relative; }
+.t-track li::before { content: counter(k); position: absolute; top: 0; left: 50%; transform: translateX(-50%); width: 24px; height: 24px; border-radius: 50%; background: var(--border); color: var(--text2); display: grid; place-items: center; font-size: 13px; }
+.t-track li.done { color: var(--ok); } .t-track li.done::before { content: "✓"; background: var(--ok); color: #fff; }
+.t-track li.now { color: var(--brand); } .t-track li.now::before { background: var(--brand); color: #fff; }
+.t-rec { margin-top: 26px; }
+.t-rec .t-plan { margin-top: 20px; }
+.t-rec-head { display: flex; justify-content: space-between; align-items: baseline; gap: 10px; flex-wrap: wrap; margin-top: 6px; }
+.t-rec-head .price { margin: 0; }
+ul.t-why { background: var(--soft); border-radius: 14px; padding: 10px 14px; margin: 12px 0 6px; flex: none; }
+ul.t-why li::before { content: "→"; color: var(--brand); }
+details.t-others { margin-top: 14px; background: var(--surface); border: 1px solid var(--border); border-radius: 16px; }
+details.t-others summary { cursor: pointer; padding: 14px 16px; font-weight: 600; color: var(--text2); }
+.t-mini { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 12px 16px; border-top: 1px solid var(--border); }
+.t-mini .t-hint { display: block; font-size: 14px; margin: 2px 0 0; }
+.t-mini .btn { min-height: 44px; padding: 0 16px; font-size: 15px; color: var(--brand); border-color: var(--border); }

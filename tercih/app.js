@@ -175,18 +175,48 @@
       body = `<h3>${esc(st.name)}, ön kaydın hazır</h3>${summary}
         <p>${failed ? 'Kadro verisine şu an ulaşılamadı.' : "ÖSYM kadro tablolarını henüz yayımlamadı."} Tablolar yayımlandığı anda kadrolar sistemimize otomatik yüklenir; <b>ön kayıt yaptıranların raporu ilk hazırlanır.</b></p>`;
     }
-    box.innerHTML = `<div class="card t-result">${body}
-      <button class="btn btn-primary btn-block" type="button" data-pick="premium">Raporumu al</button>
-      <p style="text-align:center;margin:12px 0 0"><a href="#paketler">Tüm paketleri gör</a> · <a href="#" id="redo">Bilgilerimi düzenle</a></p></div>`;
+    const rec = recommend(a);
+    const others = PLANS.filter((p) => p.id !== rec.id && p.id !== 'soru').sort((x, y) => y.price - x.price);
+    const P = PLANS.find((p) => p.id === rec.id);
+    box.innerHTML = `
+      <ol class="t-track"><li class="done">Ön analiz</li><li class="now">Rapor seçimi</li><li>Ödeme</li><li>Raporun</li></ol>
+      <div class="card t-result">${body}</div>
+      <div class="t-rec" id="paketler">
+        <p class="t-eyebrow">Senin için önerimiz</p>
+        <div class="t-plan best">
+          <span class="badge">${esc(rec.badge)}</span>
+          <div class="t-rec-head"><h3>${esc(P.name)}</h3><p class="price">${tl(P.price)} <small>tek sefer</small></p></div>
+          <ul class="t-why">${rec.why.map((w) => `<li>${w}</li>`).join('')}</ul>
+          <ul>${P.items.map((i) => `<li>${esc(i)}</li>`).join('')}</ul>
+          <button class="btn btn-primary btn-block btn-lg" type="button" data-pick="${P.id}">${esc(P.name)} raporumu al</button>
+          <p class="t-small" style="text-align:center">Havale/EFT ile öde · Teslimden önce tam iade</p>
+        </div>
+        <details class="t-others"><summary>Diğer seçenekler</summary>
+          ${others.map((o) => `<div class="t-mini"><div><b>${esc(o.name)}</b> · ${tl(o.price)}<span class="t-hint">${esc(o.for)}: ${esc(o.items.slice(0, 3).join(', ').toLocaleLowerCase('tr'))}</span></div><button class="btn btn-ghost" type="button" data-pick="${o.id}">Seç</button></div>`).join('')}
+        </details>
+        <p style="text-align:center;margin:14px 0 0"><a href="#" id="redo">Bilgilerimi düzenle</a></p>
+      </div>`;
     $('#redo').onclick = (e) => { e.preventDefault(); st.step = 0; save(); box.hidden = true; $('#wizard').hidden = false; render(); };
     st.done = true; save();
   }
 
-  // ------------------------------------------------------------------ paketler + ödeme
-  $('#plans').innerHTML = PLANS.map((p) => `<div class="t-plan${p.best ? ' best' : ''}">${p.badge ? `<span class="badge">${p.badge}</span>` : ''}
-    <h3>${p.name}</h3><p class="price">${tl(p.price)} <small>tek sefer</small></p><p class="for">${p.for}</p>
-    <ul>${p.items.map((i) => `<li>${esc(i)}</li>`).join('')}</ul>
-    <button class="btn ${p.best ? 'btn-primary' : 'btn-ghost'} btn-block" type="button" data-pick="${p.id}">${p.id === 'soru' ? 'Soru sor' : 'Seç'}</button></div>`).join('');
+  // ------------------------------------------------------------------ öneri + ödeme
+  /** Ön analiz sonucuna göre tek paket önerir; gerekçeler kullanıcının kendi durumundan gelir */
+  function recommend(a) {
+    const why = [];
+    if (a && a.total) {
+      why.push(`<b>${a.total}</b> uygun kadro içinden en doğru 30'unu seçip sıralarız`);
+      if (a.ok === 0) why.push('Listende şu an <b>güvence tercihi yok</b>; sana güvence kadroları ekleriz');
+      else why.push(`<b>${a.ok}</b> güvence kadrosunu listenin doğru yerine koyarız`);
+    } else {
+      why.push('Kılavuz çıktığı gün listen <b>ilk hazırlananlar</b> arasında olur');
+      why.push('Bölümüne uymayan kadrolar baştan elenir');
+    }
+    if (st.priority === 'yer') why.push('Seçtiğin şehirlerde şansını en yükseğe çıkaran sıralama');
+    else if (st.priority === 'yerles') why.push('Bir yere yerleşme ihtimalini artıran güvenli sıralama');
+    else why.push('İstediğin yerler üstte, güvencen altta: dengeli liste');
+    return { id: 'premium', badge: 'Sana en uygun', why };
+  }
 
   document.addEventListener('click', (e) => {
     const b = e.target.closest('[data-pick]');
