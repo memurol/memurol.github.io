@@ -44,25 +44,7 @@
     return r.json();
   }
   const cache = {};
-  let demo = false;
-  /** Örnek mod: kılavuz yokken akışı denemek ve tanıtım için uydurma kadrolar (raporda ÖRNEK damgası) */
-  function demoData() {
-    const inst = ['Adalet Bakanlığı', 'Sağlık Bakanlığı', 'Sosyal Güvenlik Kurumu', 'Tapu ve Kadastro Genel Müdürlüğü', 'Gelir İdaresi Başkanlığı', 'Karayolları Genel Müdürlüğü', 'Devlet Su İşleri', 'Milli Eğitim Bakanlığı'];
-    const title = ['Memur', 'Veri Hazırlama ve Kontrol İşletmeni', 'Şef', 'Uzman Yardımcısı', 'Sosyal Güvenlik Denetmen Yardımcısı', 'Gelir Uzman Yardımcısı'];
-    const city = ['Ankara', 'İzmir', 'İstanbul', 'Bursa', 'Antalya', 'Konya', 'Van', 'Erzurum', 'Diyarbakır', 'Samsun', 'Trabzon', 'Kayseri'];
-    const rows = [], base = {}, term = {};
-    for (let i = 0; i < 360; i++) {
-      const code = String(3100 + i * 7);
-      const q = [i % 4 === 0 ? '4001' : i % 4 === 1 ? '4521' : i % 4 === 2 ? '4041' : '4601'];
-      if (i % 13 === 0) q.push('7212');
-      rows.push({ code, title: title[i % 6], city: city[(i * 5) % 12], quota: 1 + (i % 3), qualification_codes: q, institutions: { name: inst[i % 8] } });
-      base[code] = i % 19 === 0 ? null : Math.round((68 + ((i * 53) % 290) / 10) * 100) / 100; term[code] = '2026/1';
-    }
-    const dict = { '4001': 'Herhangi bir lisans programından mezun olmak', '4521': 'İktisat lisans programından mezun olmak', '4041': 'Hukuk lisans programından mezun olmak', '4601': 'İşletme lisans programından mezun olmak', '7212': 'En az B sınıfı sürücü belgesine sahip olmak' };
-    return { period: 'ÖRNEK', max: 30, rows, dict, base, term };
-  }
   async function load(type) {
-    if (demo) return demoData();
     if (cache[type]) return cache[type];
     const per = (await sb('atama_periods?select=id,max_choices&order=opens_at.desc.nullslast&limit=1'))[0];
     if (!per) throw new Error('Kadro verisi yok: ÖSYM kılavuzu henüz yüklenmedi.');
@@ -181,7 +163,7 @@
         <div class="r-brand"><img src="/assets/mark.png" alt=""><span>Memur<b>Ol</b></span></div>
         <div class="r-meta">${esc(date)}${f.code ? `<br>Sipariş: ${esc(f.code)}` : ''}</div>
       </header>
-      ${demo ? '<div class="r-demo">ÖRNEK RAPOR · Kadrolar temsilîdir, gerçek değildir</div>' : ''}<h1 class="r-title">Kişiye Özel Tercih Raporu</h1>
+      <h1 class="r-title">Kişiye Özel Tercih Raporu</h1>
       <p class="r-sub">KPSS 2026/2 merkezi yerleştirme · ${esc(PLAN_NAME[f.plan])}</p>
       <table class="r-prof"><tr><td>Aday</td><td><b>${esc(f.name)}</b></td><td>Puan</td><td><b>KPSS ${SCORE[f.edu]} ${esc(f.score)}</b></td></tr>
         <tr><td>Öğrenim</td><td>${esc(f.edu)} · ${esc(f.program)}</td><td>Şehir</td><td>${esc(cityTxt)}</td></tr>
@@ -210,13 +192,6 @@
     rep.querySelectorAll('[data-rm]').forEach((b) => (b.onclick = () => { removed.add(b.dataset.rm); render(last.D, last.f, select(last.D, last.f)); }));
   }
 
-  $('#demoBtn').onclick = () => {
-    demo = true;
-    $('#paste').value = 'Merhaba, MemurOl Premium (199 TL) için ödeme yaptım.\nSipariş kodu: MO-ORNK\n\nAd: Ayşe Yılmaz\nÖğrenim: Lisans\nBölüm: İktisat\nPuan: KPSS P3 82,35\nŞehirler: Ankara, İzmir, Bursa\nÖncelik: Dengeli\n\nDekontu ekliyorum.';
-    auto();
-  };
-  $('#paste').addEventListener('input', () => (demo = false));
-  $('#clipBtn').addEventListener('click', () => (demo = false), true);
   $('#buildBtn').onclick = () => { removed = new Set(); build(); };
   $('#printBtn').onclick = () => window.print();
 })();
