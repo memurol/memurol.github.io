@@ -116,12 +116,39 @@
   $('#backBtn').onclick = () => go(-1);
 
   // ------------------------------------------------------------------ ön analiz (atama.ts mantığı)
-  const words = (s) => ` ${String(s).toLocaleLowerCase('tr').replace(/[^a-zçğıöşüâîû0-9]+/g, ' ').trim()} `;
-  const programFits = (codes, program, dict) => {
+  const ALIAS = { 'veteriner hekimliği': ['veteriner', 'veterinerlik'], veteriner: ['veteriner hekimliği'], paramedik: ['ilk ve acil yardım'], 'ilk ve acil yardım': ['paramedik'], 'iş makineleri operatörlüğü': ['iş makineleri'], 'siyaset bilimi ve kamu yönetimi': ['kamu yönetimi ve siyaset bilimi'], 'kamu yönetimi ve siyaset bilimi': ['siyaset bilimi ve kamu yönetimi'], veterinerlik: ['veteriner sağlık'] };
+  const cleanClause = (s) =>
+    String(s || '')
+      .toLocaleLowerCase('tr')
+      .replace(/\([^)]*\)/g, ' ')
+      .replace(/ortaöğretim kurumlarının\s+/g, '')
+      .replace(/\s+(?:ön\s?lisans|lisans|yüksek\s?lisans)\s*(?:programlarının birinden|programından|bölümlerinin birinden|bölümünden|alanında|dalında)?\s*(?:mezun olmak|yapmış olmak)?\.?/g, '|')
+      .replace(/\s+alanı(?:nın)?(?:\s+ve\s+dalları(?:nın|ndan)?|\s+[^,;]+?\s+dalı(?:nın(?:\s+birinden)?|ndan))?(?:\s+mezun olmak)?\.?/g, '|')
+      .replace(/\s+alanından(?:\s+ve\s+dallarından)?(?:\s+mezun olmak)?\.?/g, '|')
+      .replace(/\s+(?:mezun olmak|yapmış olmak)\.?/g, '|')
+      .replace(/,|;|\s+veya\s+|\s+ya da\s+/g, '|')
+      .replace(/[^a-zçğıöşüâîû0-9|]+/g, ' ')
+      .split('|')
+      .map((p) => p.trim())
+      .filter(Boolean)
+      .join('|');
+  const programFits = (codes, program, dict, eduLevel) => {
+    const grad = codes.filter((x) => /^5\d{3}$/.test(x));
     const edu = codes.filter((x) => /^[234]\d{3}$/.test(x));
-    if (!edu.length || edu.some((x) => /^[234]001$/.test(x))) return true;
-    const mine = words(program);
-    return mine.trim() !== '' && edu.some((x) => words(dict[x] ?? '').includes(mine));
+    if (grad.length && eduLevel && eduLevel !== 'Yüksek lisans') return false;
+    const base = cleanClause(program);
+    if (!edu.length && !grad.length) {
+      if (codes.some((c) => /sağlık fizikçisi/i.test(dict[c] ?? ''))) return /fizik/.test(base);
+      return true;
+    }
+    if (edu.some((x) => /^[234]001$/.test(x))) return true;
+    if (!base) return false;
+    const targets = [base, ...(ALIAS[base] || [])];
+    const check = [...edu, ...(eduLevel === 'Yüksek lisans' ? grad : [])];
+    return check.some((x) => {
+      const hay = `|${cleanClause(dict[x] ?? '')}|`;
+      return targets.some((t) => hay.includes(`|${t}|`));
+    });
   };
   const chance = (mine, base) => {
     if (base == null) return { label: 'Veri yok', tone: '' };
@@ -149,10 +176,10 @@
     const all = !st.cities.length || st.cities.includes('*');
     const cityKey = new Set(st.cities.map((c) => c.toLocaleLowerCase('tr')));
     rows = rows.filter((r) => all || cityKey.has(String(r.city).toLocaleLowerCase('tr')));
-    const quals = [...new Set(rows.flatMap((r) => r.qualification_codes || []).filter((x) => /^[234]\d{3}$/.test(x)))];
+    const quals = [...new Set(rows.flatMap((r) => r.qualification_codes || []).filter((x) => /^[23457]\d{3}$/.test(x)))];
     const dict = {};
     for (let i = 0; i < quals.length; i += 300) (await sb(`qualification_codes?select=code,description&code=in.(${quals.slice(i, i + 300).join(',')})`)).forEach((q) => (dict[q.code] = q.description));
-    const fit = rows.filter((r) => programFits(r.qualification_codes || [], st.program, dict));
+    const fit = rows.filter((r) => programFits(r.qualification_codes || [], st.program, dict, st.edu));
     const base = {};
     const codes = fit.map((r) => r.code);
     for (let i = 0; i < codes.length; i += 150) (await sb(`atama_history?select=code,term,base_score&code=in.(${codes.slice(i, i + 150).join(',')})&order=term.desc`)).forEach((h) => { if (!(h.code in base)) base[h.code] = h.base_score == null ? null : Number(h.base_score); });
@@ -288,7 +315,7 @@
       <a class="btn btn-wa" id="waBtn" aria-disabled="true" target="_blank" rel="noopener" href="https://wa.me/${CONFIG.whatsapp}?text=${encodeURIComponent(waText())}">${WA_ICON} Dekontu WhatsApp'tan gönder</a>
       <ul class="t-assure">
         <li>Ödemen ${CONFIG.hours.toLocaleLowerCase('tr')} saatleri içinde kısa sürede onaylanır.</li>
-        <li>${st.plan === 'soru' ? 'Sorularının yanıtı' : 'Raporun'} onaydan sonra 24 saat içinde WhatsApp'tan gelir${st.plan === 'soru' ? '' : '; kılavuz yayımlanmadıysa yayımlandığı gün hazırlanır'}.</li>
+        <li>${st.plan === 'soru' ? 'Sorularının yanıtı' : 'Raporun'} onaydan sonra 24 saat içinde WhatsApp'tan gelir${st.plan === 'soru' || HAS_DATA !== false ? '' : '; kılavuz yayımlanmadıysa yayımlandığı gün hazırlanır'}.</li>
         <li>Rapor teslim edilmeden önce vazgeçersen ücretin tamamı iade edilir. <a href="sozlesme/#iade" target="_blank">İade koşulları</a></li>
       </ul>`
       : `<p class="note">Ödeme kanalı çok yakında açılıyor. Bilgilerin bu cihazda kayıtlı; birazdan tekrar dene.</p>`}`;
