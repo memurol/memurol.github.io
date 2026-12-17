@@ -1,14 +1,15 @@
 /* Tercih Raporu ayarları: ödeme, iletişim ve satıcı bilgileri yalnızca burada değişir. */
 window.MO_CONFIG = {
-  iban: '', // 'TR00 0000 0000 0000 0000 0000 00'
-  ibanName: '', // hesap sahibi (alıcı adı)
-  bank: '', // banka adı, ör. 'Ziraat Bankası'
-  whatsapp: '', // ülke koduyla, boşluksuz: '905xxxxxxxxx'
+  iban: '', // çalışırken ibanEnc'ten çözülür
+  ibanEnc: 'VFI5MSAwMDAxIDUwMDEgNTgwMCA3MzU3IDkzNzUgNzI=', // IBAN base64 (arama motorları/botlar düz metin görmesin)
+  ibanName: 'Veysel Bilici', // hesap sahibi (alıcı adı)
+  bank: 'VakıfBank', // banka adı, ör. 'Ziraat Bankası'
+  whatsapp: '905459594284', // ülke koduyla, boşluksuz: '905xxxxxxxxx'
   email: 'bilicisoftwaree@gmail.com',
   hours: 'Her gün 09.00–23.00',
   seller: {
-    name: '', // satıcının adı soyadı ya da ticari unvanı
-    address: '', // tebligat adresi
+    name: 'Veysel Bilici', // satıcının adı soyadı ya da ticari unvanı
+    address: 'İpekyolu / Van (açık adres talep hâlinde e-posta ile bildirilir)', // tebligat adresi
     taxNo: '', // varsa vergi dairesi / no
   },
   supabaseUrl: 'https://rhddiohcsjpcmqgrtoky.supabase.co',
