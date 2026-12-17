@@ -7,51 +7,49 @@
 <meta name="robots" content="noindex, nofollow">
 <link rel="icon" href="/assets/favicon.png">
 <link rel="stylesheet" href="/assets/site.css">
-<link rel="stylesheet" href="../tercih.css?v=202612171525">
-<link rel="stylesheet" href="hazirla.css?v=202612171525">
+<link rel="stylesheet" href="../tercih.css?v=202612171700">
+<link rel="stylesheet" href="hazirla.css?v=202612171700">
 </head>
 <body>
-<!-- EKRAN: yalnızca satıcının kullandığı hazırlama paneli (müşteri verisi bu cihazdan çıkmaz) -->
-<main class="panel no-print"><div class="wrap">
-  <h1>Rapor hazırla</h1>
-  <p class="t-hint">Veriler sadece bu tarayıcıda işlenir, hiçbir yere gönderilmez.</p>
-
-  <button class="btn btn-primary btn-block btn-lg" id="clipBtn" type="button">📋 Panodan al ve raporu oluştur</button>
-  <p class="t-small" style="text-align:center">WhatsApp'ta müşterinin sipariş mesajına uzun bas → Kopyala → bu butona dokun.</p>
-
-  <div class="card">
-    <label class="t-label" for="paste">Sipariş mesajı (ya da buraya yapıştır, rapor kendiliğinden oluşur)</label>
-    <textarea id="paste" class="t-field" rows="6" placeholder="Merhaba, MemurOl Premium (199 TL) için ödeme yaptım.&#10;Sipariş kodu: MO-XXXX&#10;Ad: ..."></textarea>
-    <button class="btn btn-ghost" id="parseBtn" type="button" style="margin-top:10px">Mesajdan doldur</button>
-  </div>
-
-  <div class="card grid2">
-    <div><label class="t-label" for="f_name">Ad</label><input class="t-field" id="f_name"></div>
-    <div><label class="t-label" for="f_code">Sipariş kodu</label><input class="t-field" id="f_code"></div>
-    <div><label class="t-label" for="f_edu">Öğrenim</label>
-      <select class="t-field" id="f_edu"><option>Ortaöğretim</option><option>Ön lisans</option><option selected>Lisans</option><option>Yüksek lisans</option></select></div>
-    <div><label class="t-label" for="f_prog">Bölüm</label><input class="t-field" id="f_prog"></div>
-    <div><label class="t-label" for="f_score">Puan</label><input class="t-field" id="f_score" inputmode="decimal"></div>
-    <div><label class="t-label" for="f_plan">Paket</label>
-      <select class="t-field" id="f_plan"><option value="rapor">Tercih Raporu</option><option value="premium" selected>Premium</option><option value="pro">Profesyonel</option></select></div>
-    <div class="span2"><label class="t-label" for="f_cities">Şehirler (virgülle; boşsa Tüm Türkiye)</label><input class="t-field" id="f_cities"></div>
-    <div class="span2"><label class="t-label" for="f_prio">Öncelik</label>
-      <select class="t-field" id="f_prio"><option value="yerles">Bir yere yerleşmek</option><option value="denge" selected>Dengeli</option><option value="yer">İstediğim şehir</option></select></div>
-  </div>
-
-  <button class="btn btn-ghost btn-block" id="buildBtn" type="button">Bilgileri değiştirdim, raporu yenile</button>
-  <p class="t-err" id="status"></p>
-  <div id="tools" hidden>
-    <p class="t-hint">Satırdaki × ile kadroyu çıkarabilirsin; liste yeniden sıralanır ve boşluk uygun kadroyla dolar.</p>
-    <button class="btn btn-gold btn-block btn-lg" id="printBtn" type="button">PDF olarak kaydet</button>
-    <p class="t-small">Yazdır ekranında hedef olarak "PDF olarak kaydet"i seç. Dosya adı: <b id="fname"></b></p>
-  </div>
+<main class="panel" id="gate"><div class="wrap" style="max-width:420px">
+  <h1>Giriş</h1>
+  <p class="t-hint">Bu sayfa yalnızca yetkili kullanım içindir.</p>
+  <form id="gateForm" class="card">
+    <label class="t-label" for="pw">Şifre</label>
+    <input class="t-field" id="pw" type="password" autocomplete="current-password" required>
+    <label class="t-consent" style="margin-top:10px"><input type="checkbox" id="remember" checked> <span>Bu cihazda hatırla</span></label>
+    <button class="btn btn-primary btn-block" type="submit" style="margin-top:12px">Aç</button>
+    <p class="t-err" id="gateErr"></p>
+  </form>
 </div></main>
+<div id="app"></div>
 
-<!-- RAPOR: ekranda önizleme, yazdırınca PDF -->
-<article id="report" hidden></article>
-
-<script src="../config.js?v=202612171525"></script>
-<script src="hazirla.js?v=202612171525"></script>
+<script src="../config.js?v=202612171700"></script>
+<script src="kilit.js?v=202612171700"></script>
+<script>
+(() => {
+  const b64 = (s) => Uint8Array.from(atob(s), (c) => c.charCodeAt(0));
+  const K = 'mo_hazirla_pw';
+  async function open(pw) {
+    const L = window.MO_LOCK, enc = new TextEncoder();
+    const base = await crypto.subtle.importKey('raw', enc.encode(pw), 'PBKDF2', false, ['deriveKey']);
+    const key = await crypto.subtle.deriveKey({ name: 'PBKDF2', salt: b64(L.salt), iterations: 310000, hash: 'SHA-256' }, base, { name: 'AES-GCM', length: 256 }, false, ['decrypt']);
+    const plain = await crypto.subtle.decrypt({ name: 'AES-GCM', iv: b64(L.iv) }, key, b64(L.ct));
+    const { html, js } = JSON.parse(new TextDecoder().decode(plain));
+    document.getElementById('gate').remove();
+    document.getElementById('app').outerHTML = html;
+    const sc = document.createElement('script'); sc.textContent = js; document.body.appendChild(sc);
+  }
+  const f = document.getElementById('gateForm'), err = document.getElementById('gateErr');
+  f.onsubmit = async (e) => {
+    e.preventDefault(); err.textContent = 'Açılıyor…';
+    const pw = document.getElementById('pw').value.trim();
+    try { await open(pw); if (document.getElementById('remember').checked) localStorage.setItem(K, pw); }
+    catch { err.textContent = 'Şifre yanlış.'; }
+  };
+  const saved = localStorage.getItem(K);
+  if (saved) open(saved).catch(() => localStorage.removeItem(K));
+})();
+</script>
 </body>
 </html>
