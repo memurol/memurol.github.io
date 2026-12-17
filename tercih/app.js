@@ -23,7 +23,13 @@
   let HAS_DATA = null;
   const dataCheck = fetch(`${CONFIG.supabaseUrl}/rest/v1/atama_periods?select=id&limit=1`, { headers: { apikey: CONFIG.supabaseKey } })
     .then((r) => r.json()).then((j) => (HAS_DATA = Array.isArray(j) && j.length > 0)).catch(() => (HAS_DATA = false))
-    .then(() => { $('#presale').hidden = HAS_DATA; });
+    .then(() => {
+      $('#presale').hidden = HAS_DATA;
+      if (HAS_DATA) return;
+      $('#topbar').hidden = false; $('#waitBox').hidden = false;
+      $('#baslaSub').textContent = '5 kısa soru: bilgilerini kaydet, kılavuz çıktığı gün raporun hazır olsun.';
+      const pill = $('#phasePill'); pill.textContent = 'KPSS 2026/2 · ÖSYM kılavuzu bekleniyor'; pill.classList.remove('live');
+    });
 
   // ------------------------------------------------------------------ dönem / geri sayım
   (function phase() {
@@ -99,7 +105,7 @@
     $('#stepHost').innerHTML = `<p class="t-q">${typeof s.q === 'function' ? s.q() : s.q}</p><p class="t-hint">${s.hint}</p>${s.render()}<p class="t-err" id="err"></p>`;
     s.bind($('#stepHost'));
     $('#backBtn').style.visibility = st.step ? 'visible' : 'hidden';
-    $('#nextBtn').textContent = st.step === steps.length - 1 ? 'Ön analizimi göster' : 'Devam';
+    $('#nextBtn').textContent = st.step === steps.length - 1 ? (HAS_DATA === false ? 'Bilgilerimi kaydet' : 'Ön analizimi göster') : 'Devam';
   }
   function go(d) {
     if (d > 0) { const ok = steps[st.step].ok(); if (ok !== true) { $('#err').textContent = ok; return; } }

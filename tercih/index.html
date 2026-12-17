@@ -13,9 +13,10 @@
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:wght@400;500;600;700&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="/assets/site.css">
-<link rel="stylesheet" href="tercih.css?v=202612171600">
+<link rel="stylesheet" href="tercih.css?v=202612171630">
 </head>
 <body>
+<div class="t-topbar" id="topbar" hidden><div class="wrap"><span>📢 <b>ÖSYM kılavuzu henüz yayımlanmadı.</b> Bilgilerini şimdi bırak, kılavuz çıktığı gün raporun ilk hazırlansın.</span> <a href="#basla">Sıraya gir →</a></div></div>
 <header class="site"><div class="wrap">
   <a class="brand" href="/"><img src="/assets/mark.png" alt="" width="40" height="31"><span>Memur<b>Ol</b></span></a>
   <nav class="site" aria-label="Site"><a href="#basla">Ön analiz</a><a href="#rehber">Rehber</a><a href="#sss">SSS</a></nav>
@@ -44,7 +45,11 @@
   <!-- ONBOARDING -->
   <section class="wrap" id="basla">
     <h2>Ücretsiz ön analiz</h2>
-    <p class="t-sub">5 kısa soru: sana uygun kadro sayısını ve şansını hemen gör.</p>
+    <p class="t-sub" id="baslaSub">5 kısa soru: sana uygun kadro sayısını ve şansını hemen gör.</p>
+    <div class="t-wait" id="waitBox" hidden>
+      <b>Kılavuz bekleniyor, ama şimdiden başlayabilirsin.</b>
+      <ol><li>5 soruyu doldur (1 dk), bilgilerin kaydedilsin.</li><li>İstersen ön sipariş ver ya da ücretsiz "haber ver" de.</li><li>ÖSYM kılavuzu yayımladığı gün raporun ilk hazırlananlardan olur.</li></ol>
+    </div>
     <div class="t-wizard card" id="wizard">
       <div class="t-progress"><i id="progBar"></i></div>
       <div id="stepHost"></div>
@@ -69,7 +74,7 @@
       </ul>
       <a class="btn btn-primary btn-lg" href="#basla">Kendi raporumu görmek istiyorum →</a>
     </div>
-    <img src="ornek-rapor.jpg?v=202612171600" width="720" height="900" loading="lazy" decoding="async" alt="Örnek tercih raporu: 30 tercihlik sıralı liste, hedef, gerçekçi ve güvence etiketleri">
+    <img src="ornek-rapor.jpg?v=202612171630" width="720" height="900" loading="lazy" decoding="async" alt="Örnek tercih raporu: 30 tercihlik sıralı liste, hedef, gerçekçi ve güvence etiketleri">
   </section>
 
   <!-- NEDEN -->
@@ -135,8 +140,8 @@
   © 2026 VB Tech Labs · <a href="sozlesme/">Satış sözleşmesi ve iade</a> · <a href="sozlesme/#kvkk">KVKK</a> · <a href="/gizlilik/">Gizlilik</a> · <a href="/kosullar/">Kullanım koşulları</a> · <a href="/destek/">Destek</a>
 </div></footer>
 
-<script src="config.js?v=202612171600"></script>
-<script src="data.js?v=202612171600"></script>
-<script src="app.js?v=202612171600"></script>
+<script src="config.js?v=202612171630"></script>
+<script src="data.js?v=202612171630"></script>
+<script src="app.js?v=202612171630"></script>
 </body>
 </html>
