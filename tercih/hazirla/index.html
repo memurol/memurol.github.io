@@ -14,10 +14,13 @@
 <!-- EKRAN: yalnızca satıcının kullandığı hazırlama paneli (müşteri verisi bu cihazdan çıkmaz) -->
 <main class="panel no-print"><div class="wrap">
   <h1>Rapor hazırla</h1>
-  <p class="t-hint">Müşterinin WhatsApp sipariş mesajını yapıştır, bilgiler otomatik dolar. Veriler sadece bu tarayıcıda işlenir.</p>
+  <p class="t-hint">Veriler sadece bu tarayıcıda işlenir, hiçbir yere gönderilmez.</p>
+
+  <button class="btn btn-primary btn-block btn-lg" id="clipBtn" type="button">📋 Panodan al ve raporu oluştur</button>
+  <p class="t-small" style="text-align:center">WhatsApp'ta müşterinin sipariş mesajına uzun bas → Kopyala → bu butona dokun.</p>
 
   <div class="card">
-    <label class="t-label" for="paste">Sipariş mesajı</label>
+    <label class="t-label" for="paste">Sipariş mesajı (ya da buraya yapıştır, rapor kendiliğinden oluşur)</label>
     <textarea id="paste" class="t-field" rows="6" placeholder="Merhaba, MemurOl Premium (199 TL) için ödeme yaptım.&#10;Sipariş kodu: MO-XXXX&#10;Ad: ..."></textarea>
     <button class="btn btn-ghost" id="parseBtn" type="button" style="margin-top:10px">Mesajdan doldur</button>
   </div>
@@ -36,7 +39,7 @@
       <select class="t-field" id="f_prio"><option value="yerles">Bir yere yerleşmek</option><option value="denge" selected>Dengeli</option><option value="yer">İstediğim şehir</option></select></div>
   </div>
 
-  <button class="btn btn-primary btn-block btn-lg" id="buildBtn" type="button">Raporu oluştur</button>
+  <button class="btn btn-ghost btn-block" id="buildBtn" type="button">Bilgileri değiştirdim, raporu yenile</button>
   <p class="t-err" id="status"></p>
   <div id="tools" hidden>
     <p class="t-hint">Satırdaki × ile kadroyu çıkarabilirsin; liste yeniden sıralanır ve boşluk uygun kadroyla dolar.</p>

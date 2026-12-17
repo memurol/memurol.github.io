@@ -52,3 +52,4 @@ select.t-field { appearance: auto; }
   .r-sum div, .r-note, .r-prof td, .t-tag, .r-list tbody tr:nth-child(even) td { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
   .r-list thead { display: table-header-group; }
 }
+.r-actions { position: sticky; top: 8px; z-index: 3; margin: -8px 0 16px; }

@@ -13,7 +13,7 @@
   const fmt = (n) => (n == null ? '—' : n.toFixed(2).replace('.', ','));
 
   // ---------------------------------------------------------------- mesajdan doldur
-  $('#parseBtn').onclick = () => {
+  const fillFromMessage = () => {
     const t = $('#paste').value;
     const get = (k) => (t.match(new RegExp(`^\\s*${k}\\s*:\\s*(.+)$`, 'mi')) || [])[1]?.trim() || '';
     const plan = /Profesyonel/i.test(t) ? 'pro' : /Premium/i.test(t) ? 'premium' : /Tercih Raporu/i.test(t) ? 'rapor' : '';
@@ -26,6 +26,15 @@
     const ci = get('Şehirler'); $('#f_cities').value = /tüm türkiye/i.test(ci) ? '' : ci;
     const pr = get('Öncelik'); const pk = Object.keys(PRIO).find((k) => PRIO[k] === pr); if (pk) $('#f_prio').value = pk;
     $('#status').textContent = plan ? '' : 'Mesajda paket bulunamadı; elle seç.';
+    return !!$('#f_prog').value && !!$('#f_score').value;
+  };
+  // Tek dokunuş: mesajdan doldur + raporu oluştur + rapora kaydır
+  const auto = async () => { if (!fillFromMessage()) { $('#status').textContent = 'Mesajda bölüm/puan bulunamadı; bunun bir MemurOl sipariş mesajı olduğundan emin ol.'; return; } removed = new Set(); await build(); if (!$('#report').hidden) $('#report').scrollIntoView({ behavior: 'smooth' }); };
+  $('#parseBtn').onclick = auto;
+  $('#paste').addEventListener('paste', () => setTimeout(auto, 50));
+  $('#clipBtn').onclick = async () => {
+    try { $('#paste').value = await navigator.clipboard.readText(); auto(); }
+    catch { $('#status').textContent = 'Panoya erişilemedi; mesajı aşağıdaki kutuya yapıştır.'; $('#paste').focus(); }
   };
 
   // ---------------------------------------------------------------- veri
@@ -149,6 +158,7 @@
     const rep = $('#report');
     rep.hidden = false;
     rep.innerHTML = `
+      <div class="no-print r-actions"><button type="button" class="btn btn-gold btn-block btn-lg" id="printTop">Kontrol ettim · PDF olarak kaydet</button></div>
       <header class="r-head">
         <div class="r-brand"><img src="/assets/mark.png" alt=""><span>Memur<b>Ol</b></span></div>
         <div class="r-meta">${esc(date)}${f.code ? `<br>Sipariş: ${esc(f.code)}` : ''}</div>
@@ -178,6 +188,7 @@
         <li>Kadro kodlarını bu listedeki sırayla gir, <b>kaydet ve onayla</b>. Ekrandaki listeyi kontrol edip ekran görüntüsünü al.</li>
         <li>Son gün: 24 Aralık 2026, 23.59. Son saate bırakma.</li></ol>
       <footer class="r-foot">Geçmiş taban puanları ${esc(D.period)} kadrolarıyla eşleştirilen önceki dönem en küçük puanlarıdır; her dönem değişir ve yerleşme garantisi vermez. Bağlayıcı olan ÖSYM kılavuzudur. MemurOl bağımsız bir bilgilendirme hizmetidir, ÖSYM ile bağlantısı yoktur. · memurol.github.io/tercih · WhatsApp +${esc(C.whatsapp)}</footer>`;
+    $('#printTop').onclick = () => window.print();
     rep.querySelectorAll('[data-rm]').forEach((b) => (b.onclick = () => { removed.add(b.dataset.rm); render(last.D, last.f, select(last.D, last.f)); }));
   }
 
