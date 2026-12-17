@@ -19,8 +19,8 @@ window.MO_CONFIG = {
 };
 
 window.MO_PLANS = [
-  { id: 'rapor', name: 'Tercih Raporu', price: 149, for: 'Listesini kendisi kurmak isteyene', items: ['Bölümüne ve puan türüne uyan kadrolar', 'Geçmiş taban puanıyla şans: güçlü, sınırda, zor', 'Seçtiğin şehirlere göre filtre', 'Kadro kodlarıyla PDF rapor'] },
-  { id: 'premium', name: 'Premium', price: 249, badge: 'En çok tercih edilen', best: true, for: 'Hazır ve doğru sıralı liste isteyene', items: ["Tercih Raporu'ndaki her şey", 'Akıllı sıralama: 30 tercihlik hazır liste', 'Güvenli sıralama: en az 3 güvence tercihi', 'Özel şartlı kadrolar ayrıca işaretlenir', 'Son güne kadar 1 kez liste güncelleme'] },
-  { id: 'pro', name: 'Profesyonel', price: 399, for: 'Her adımda yanında biri olsun isteyene', items: ["Premium'daki her şey", "Tercih dönemi boyunca WhatsApp'tan soru-cevap", 'Sınırsız liste güncelleme', "AİS'e girmeden önce son kontrol", 'Öncelikli hazırlama'] },
-  { id: 'soru', name: 'Soru-Cevap', price: 79, for: 'Sadece aklındaki soruları sormak isteyene', items: ['3 soruya yazılı yanıt', "WhatsApp'tan, 24 saat içinde", 'Nitelik kodu, sıralama, AİS adımları'] },
+  { id: 'rapor', name: 'Tercih Raporu', price: 99, short: ['Uygun kadrolar', 'Şans analizi', 'PDF rapor'], for: 'Listesini kendisi kurmak isteyene', items: ['Bölümüne ve puan türüne uyan kadrolar', 'Geçmiş taban puanıyla şans: güçlü, sınırda, zor', 'Seçtiğin şehirlere göre filtre', 'Kadro kodlarıyla PDF rapor'] },
+  { id: 'premium', name: 'Premium', price: 199, short: ['30 tercihlik hazır liste', 'Akıllı + güvenli sıralama', '1 güncelleme'], badge: 'En çok tercih edilen', best: true, for: 'Hazır ve doğru sıralı liste isteyene', items: ["Tercih Raporu'ndaki her şey", 'Akıllı sıralama: 30 tercihlik hazır liste', 'Güvenli sıralama: en az 3 güvence tercihi', 'Özel şartlı kadrolar ayrıca işaretlenir', 'Son güne kadar 1 kez liste güncelleme'] },
+  { id: 'pro', name: 'Profesyonel', price: 349, short: ['Premium + birebir destek', 'Sınırsız güncelleme', 'AİS öncesi kontrol'], for: 'Her adımda yanında biri olsun isteyene', items: ["Premium'daki her şey", "Tercih dönemi boyunca WhatsApp'tan soru-cevap", 'Sınırsız liste güncelleme', "AİS'e girmeden önce son kontrol", 'Öncelikli hazırlama'] },
+  { id: 'soru', name: 'Soru-Cevap', price: 49, for: 'Sadece aklındaki soruları sormak isteyene', items: ['3 soruya yazılı yanıt', "WhatsApp'tan, 24 saat içinde", 'Nitelik kodu, sıralama, AİS adımları'] },
 ];

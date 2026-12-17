@@ -177,26 +177,36 @@
         <p>${failed ? 'Kadro verisine şu an ulaşılamadı.' : "ÖSYM kadro tablolarını henüz yayımlamadı."} Tablolar yayımlandığı anda kadrolar sistemimize otomatik yüklenir; <b>ön kayıt yaptıranların raporu ilk hazırlanır.</b></p>`;
     }
     const rec = recommend(a);
-    const others = PLANS.filter((p) => p.id !== rec.id && p.id !== 'soru').sort((x, y) => y.price - x.price);
-    const P = PLANS.find((p) => p.id === rec.id);
+    const tiers = ['rapor', 'premium', 'pro'].map((id) => PLANS.find((p) => p.id === id));
+    if (!['rapor', 'premium', 'pro'].includes(st.plan)) st.plan = rec.id;
     box.innerHTML = `
       <ol class="t-track"><li class="done">Ön analiz</li><li class="now">Rapor seçimi</li><li>Ödeme</li><li>Raporun</li></ol>
       <div class="card t-result">${body}</div>
       <div class="t-rec" id="paketler">
-        <p class="t-eyebrow">Senin için önerimiz</p>
-        <div class="t-plan best">
-          <span class="badge">${esc(rec.badge)}</span>
-          <div class="t-rec-head"><h3>${esc(P.name)}</h3><p class="price">${tl(P.price)} <small>tek sefer</small></p></div>
-          <ul class="t-why">${rec.why.map((w) => `<li>${w}</li>`).join('')}</ul>
-          <ul>${P.items.map((i) => `<li>${esc(i)}</li>`).join('')}</ul>
-          <button class="btn btn-primary btn-block btn-lg" type="button" data-pick="${P.id}">${esc(P.name)} raporumu al</button>
-          <p class="t-small" style="text-align:center">Havale/EFT ile öde · Teslimden önce tam iade</p>
+        <h3 class="t-rec-title">Raporunu seç</h3>
+        <p class="t-hint">Tercih dönemine özel fiyatlar · Tek seferlik ödeme</p>
+        <div class="t-tiercards" role="radiogroup" aria-label="Paket">
+          ${tiers.map((p) => `<button type="button" role="radio" class="t-tc${p.id === rec.id ? ' rec' : ''}" data-plan="${p.id}" aria-checked="${p.id === st.plan}">
+            ${p.id === rec.id ? '<span class="badge">Sana önerilen</span>' : ''}
+            <span class="t-tc-name">${esc(p.name)}</span>
+            <span class="t-tc-price">${tl(p.price)}</span>
+            <span class="t-tc-list">${p.short.map((x) => `<span>${esc(x)}</span>`).join('')}</span>
+          </button>`).join('')}
         </div>
-        <details class="t-others"><summary>Diğer seçenekler</summary>
-          ${others.map((o) => `<div class="t-mini"><div><b>${esc(o.name)}</b> · ${tl(o.price)}<span class="t-hint">${esc(o.for)}: ${esc(o.items.slice(0, 3).join(', ').toLocaleLowerCase('tr'))}</span></div><button class="btn btn-ghost" type="button" data-pick="${o.id}">Seç</button></div>`).join('')}
-        </details>
-        <p style="text-align:center;margin:14px 0 0"><a href="#" id="redo">Bilgilerimi düzenle</a></p>
+        <div class="card t-detail" id="planDetail"></div>
+        <ul class="t-why">${rec.why.map((w) => `<li>${w}</li>`).join('')}</ul>
+        <button class="btn btn-primary btn-block btn-lg" type="button" id="buyBtn"></button>
+        <p class="t-small" style="text-align:center">Havale/EFT ile öde · Teslimden önce tam iade · <a href="sozlesme/#iade">İade koşulları</a></p>
+        <p style="text-align:center;margin:10px 0 0"><a href="#" id="redo">Bilgilerimi düzenle</a></p>
       </div>`;
+    const sync = () => {
+      const P = PLANS.find((p) => p.id === st.plan);
+      box.querySelectorAll('.t-tc').forEach((c) => c.setAttribute('aria-checked', c.dataset.plan === st.plan));
+      $('#planDetail').innerHTML = `<b>${esc(P.name)} içinde neler var?</b><ul>${P.items.map((i) => `<li>${esc(i)}</li>`).join('')}</ul>`;
+      const b = $('#buyBtn'); b.dataset.pick = P.id; b.textContent = `${P.name} raporumu al · ${tl(P.price)}`;
+    };
+    box.querySelectorAll('.t-tc').forEach((c) => (c.onclick = () => { st.plan = c.dataset.plan; save(); sync(); }));
+    sync();
     $('#redo').onclick = (e) => { e.preventDefault(); st.step = 0; save(); box.hidden = true; $('#wizard').hidden = false; render(); };
     st.done = true; save();
   }
