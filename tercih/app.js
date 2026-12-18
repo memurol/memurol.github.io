@@ -116,10 +116,10 @@
   $('#backBtn').onclick = () => go(-1);
 
   // ------------------------------------------------------------------ ön analiz (atama.ts mantığı)
-  const ALIAS = { 'veteriner hekimliği': ['veteriner', 'veterinerlik'], veteriner: ['veteriner hekimliği'], paramedik: ['ilk ve acil yardım'], 'ilk ve acil yardım': ['paramedik'], 'iş makineleri operatörlüğü': ['iş makineleri'], 'siyaset bilimi ve kamu yönetimi': ['kamu yönetimi ve siyaset bilimi'], 'kamu yönetimi ve siyaset bilimi': ['siyaset bilimi ve kamu yönetimi'], veterinerlik: ['veteriner sağlık'] };
+  const ALIAS = { 'veteriner hekimliği': ['veteriner', 'veterinerlik'], veteriner: ['veteriner hekimliği'], paramedik: ['ilk ve acil yardım'], 'ilk ve acil yardım': ['paramedik'], 'iş makineleri operatörlüğü': ['iş makineleri'], 'siyaset bilimi ve kamu yönetimi': ['kamu yönetimi ve siyaset bilimi'], 'kamu yönetimi ve siyaset bilimi': ['siyaset bilimi ve kamu yönetimi'], veterinerlik: ['veteriner sağlık'], 'anadolu imam hatip lisesi': ['imam hatip', 'anadolu imam hatip lisesi programı', 'imam hatip lisesi programı'], 'raylı sistemler elektrik ve elektronik': ['raylı sistemler elektrik ve elektronik teknolojisi', 'raylı sistemler elektrik elektronik teknolojisi'] };
   const cleanClause = (s) =>
     String(s || '')
-      .toLocaleLowerCase('tr')
+      .toLocaleLowerCase('tr').replace(/â/g, 'a').replace(/î/g, 'i').replace(/û/g, 'u')
       .replace(/\([^)]*\)/g, ' ')
       .replace(/ortaöğretim kurumlarının\s+/g, '')
       .replace(/\s+(?:ön\s?lisans|lisans|yüksek\s?lisans)\s*(?:programlarının birinden|programından|bölümlerinin birinden|bölümünden|alanında|dalında)?\s*(?:mezun olmak|yapmış olmak)?\.?/g, '|')
