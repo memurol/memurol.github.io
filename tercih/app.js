@@ -311,6 +311,8 @@
         </div>
         <div class="card t-detail" id="planDetail"></div>
         <ul class="t-why">${rec.why.map((w) => `<li>${w}</li>`).join('')}</ul>
+        <p class="t-hint" style="text-align:center">Birebir tercih danışmanlığı piyasada genelde 750 TL'den başlar. Aynı kontroller (bölüm, nitelik kodu, özel şart, sıralama) burada tek seferlik küçük bir ücretle.</p>
+        <p class="t-small" style="text-align:center">⏳ Tercihler <b>24 Aralık 23.59</b>'da kapanıyor · Ödemen onaylanınca raporun 24 saat içinde gelir</p>
         <button class="btn btn-primary btn-block btn-lg" type="button" id="buyBtn"></button>
         <p class="t-small" style="text-align:center">Havale/EFT ile öde · Teslimden önce tam iade · <a href="sozlesme/#iade">İade koşulları</a></p>
         <p style="text-align:center;margin:10px 0 0"><a href="#" id="redo">Bilgilerimi düzenle</a></p>
@@ -410,7 +412,7 @@
   const contactWa = (msg) => `https://wa.me/${CONFIG.whatsapp}?text=${encodeURIComponent(msg)}`;
   const profileLines = () => (st.done ? ['', `Öğrenim: ${st.edu}`, `Bölüm: ${st.program}`, `Puan: KPSS ${SCORE[st.edu]} ${st.score}`, `Şehirler: ${st.cities.includes('*') ? 'Tüm Türkiye' : st.cities.join(', ')}`] : []);
   const HELP = {
-    soru: () => contactWa('Merhaba, tercih hakkında kısa bir sorum var:\n'),
+    soru: () => contactWa(['Merhaba, tercih hakkında kısa bir sorum var:', '', ...(st.done ? ['(Ön analiz bilgilerim)', ...profileLines()] : [])].join('\n')),
     haber: () => contactWa(['Merhaba, KPSS 2026/2 kılavuzu yayımlanınca tercih raporu için bana haber verir misiniz?', ...profileLines()].join('\n')),
   };
   /** WhatsApp'a yönlendirmeden önce ne istediğini seçtirir: hızlı soru, haber ver, rapor */
@@ -421,10 +423,11 @@
       <h3 style="margin:0 0 4px">Nasıl yardımcı olalım?</h3>
       <p class="t-hint">${esc(CONFIG.hours)} · Mesajlara hızlı dönüyoruz.</p>
       <div class="t-help">
+        ${item('#basla', '📋', 'Bana özel tercih listesi istiyorum', 'En hızlısı: 1 dakikalık ücretsiz ön analiz, sonra raporun 24 saatte hazır', 'data-go')}
         ${item(HELP.soru(), '💬', 'Kısa bir sorum var', 'Ücretsiz · WhatsApp\'tan yaz', 'target="_blank" rel="noopener"')}
-        ${item('#basla', '📋', 'Bana özel tercih listesi istiyorum', '1 dakikalık ücretsiz ön analizle başla', 'data-go')}
         ${HAS_DATA === false ? item(HELP.haber(), '🔔', 'Kılavuz çıkınca haber ver', 'Ödeme yok · sıraya gir', 'target="_blank" rel="noopener"') : ''}
       </div>
+      <p class="t-small">⏳ Tercihler <b>24 Aralık 23.59</b>'da kapanıyor; raporlar sıra ile hazırlanır, son güne bırakma.</p>
       <p class="t-small">Kendi durumuna özel ayrıntılı inceleme (nitelik kodu, sıralama, AİS kontrolü) Soru-Cevap paketiyle (${tl(PLANS.find((x) => x.id === 'soru').price)}) yapılır.</p>`;
     $('#payBody').querySelector('[data-go]').onclick = (e) => { e.preventDefault(); $('#pay').close(); $('#basla').scrollIntoView({ behavior: 'smooth' }); };
     $('#pay').showModal();
