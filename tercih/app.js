@@ -156,15 +156,28 @@
   }
   const num = (s) => parseFloat(String(s).replace(',', '.')) || 0;
 
+  // Sipariş verdikten sonra bilgilerini tamamlayan müşteri: ?guncelle bağlantısı yalnızca özel şart sorusunu açar, ödeme ekranı yok
+  const UPDATE = /guncelle/i.test(location.search + location.hash);
+  const OZEL_STEP = steps.findIndex((x) => x.q === 'Kadroların özel şartları');
+  const ozelLines = () => [`Cinsiyet: ${st.gender || 'Belirtilmedi'}`, `Ehliyet: ${st.noLic ? 'Yok' : st.lic.length ? st.lic.join(', ') : 'Belirtilmedi'}`, `YDS: ${st.yds || 'Belirtilmedi'}`,
+    `Belgeler: ${!st.docsSet ? 'Belirtilmedi' : st.docs.length ? OZEL.DOCS.filter(([k]) => st.docs.includes(k)).map(([, l]) => l).join(', ') : 'Yok'}`];
+  function sendUpdate() {
+    st.docsSet = true; save();
+    const msg = ['Merhaba, raporum için özel şart bilgilerim:', ...(st.name ? [`Ad: ${st.name}`] : []), ...(st.done ? [`Sipariş kodu: ${st.code}`] : []), ...ozelLines()].join('\n');
+    location.href = `https://wa.me/${CONFIG.whatsapp}?text=${encodeURIComponent(msg)}`;
+  }
   function render() {
+    if (UPDATE) st.step = OZEL_STEP;
     const s = steps[st.step];
     $('#progBar').style.width = `${((st.step + 1) / steps.length) * 100}%`;
     $('#stepHost').innerHTML = `<p class="t-q">${typeof s.q === 'function' ? s.q() : s.q}</p><p class="t-hint">${s.hint}</p>${s.render()}<p class="t-err" id="err"></p>`;
     s.bind($('#stepHost'));
-    $('#backBtn').style.visibility = st.step ? 'visible' : 'hidden';
+    $('#backBtn').style.visibility = st.step && !UPDATE ? 'visible' : 'hidden';
+    if (UPDATE) { $('#nextBtn').textContent = "Bilgilerimi WhatsApp'tan gönder"; return; }
     $('#nextBtn').textContent = st.step === steps.length - 1 ? (HAS_DATA === false ? 'Bilgilerimi kaydet' : 'Ön analizimi göster') : 'Devam';
   }
   function go(d) {
+    if (UPDATE) { if (d > 0) sendUpdate(); return; }
     if (d > 0) { const ok = steps[st.step].ok(); if (ok !== true) { $('#err').textContent = ok; return; } }
     if (d > 0 && st.step === steps.length - 1) return finish();
     st.step = Math.max(0, Math.min(steps.length - 1, st.step + d)); save(); render();
@@ -345,8 +358,7 @@
     const pre = HAS_DATA === false && st.plan !== 'soru' ? ' ön sipariş' : '';
     const lines = [`Merhaba, MemurOl ${p.name} (${tl(p.price)})${pre} için ödeme yaptım.`, `Sipariş kodu: ${st.code}`];
     if (st.done) lines.push('', `Ad: ${st.name}`, `Öğrenim: ${st.edu}`, `Bölüm: ${st.program}`, `Puan: KPSS ${SCORE[st.edu]} ${st.score}`, `Şehirler: ${st.cities.includes('*') ? 'Tüm Türkiye' : st.cities.join(', ')}`, `Öncelik: ${{ yerles: 'Bir yere yerleşmek', denge: 'Dengeli', yer: 'İstediğim şehir' }[st.priority] || '-'}`,
-      `Cinsiyet: ${st.gender || 'Belirtilmedi'}`, `Ehliyet: ${st.noLic ? 'Yok' : st.lic.length ? st.lic.join(', ') : 'Belirtilmedi'}`, `YDS: ${st.yds || 'Belirtilmedi'}`,
-      `Belgeler: ${!st.docsSet ? 'Belirtilmedi' : st.docs.length ? OZEL.DOCS.filter(([k]) => st.docs.includes(k)).map(([, l]) => l).join(', ') : 'Yok'}`);
+      ...ozelLines());
     if (st.plan === 'soru') lines.push('', 'Sorularım:', '1) ', '2) ', '3) ');
     lines.push('', 'Dekontu ekliyorum.');
     return lines.join('\n');
@@ -444,5 +456,9 @@
   const fab = $('#fab');
   new IntersectionObserver(([e]) => fab.classList.toggle('show', !e.isIntersecting && !st.done)).observe($('#basla'));
 
-  if (st.done) dataCheck.then(finish); else render();
+  if (UPDATE) {
+    render();
+    $('#baslaSub').textContent = 'Raporunu doğru hazırlayabilmemiz için kadroların özel şartlarını işaretle, tek dokunuşla bize gönder.';
+    setTimeout(() => $('#basla').scrollIntoView({ behavior: 'smooth' }), 300);
+  } else if (st.done) dataCheck.then(finish); else render();
 })();
