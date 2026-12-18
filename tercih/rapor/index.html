@@ -1,0 +1,72 @@
+<!doctype html>
+<html lang="tr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Tercih raporun · MemurOl</title>
+<meta name="robots" content="noindex, nofollow">
+<meta name="referrer" content="no-referrer">
+<link rel="icon" href="/assets/favicon.png">
+<link rel="stylesheet" href="/assets/site.css">
+<link rel="stylesheet" href="../tercih.css?v=mxsulzoq">
+<link rel="stylesheet" href="../hazirla/hazirla.css?v=mxsulzoq">
+<style>main.panel{display:none!important}</style>
+</head>
+<body>
+<!-- EKRAN: yalnızca satıcının kullandığı hazırlama paneli (müşteri verisi bu cihazdan çıkmaz) -->
+<main class="panel no-print"><div class="wrap">
+  <h1>Rapor hazırla</h1>
+  <p class="t-hint">Veriler sadece bu tarayıcıda işlenir, hiçbir yere gönderilmez.</p>
+
+  <button class="btn btn-primary btn-block btn-lg" id="clipBtn" type="button">📋 Panodan al ve raporu oluştur</button>
+  <p class="t-small" style="text-align:center">WhatsApp'ta müşterinin sipariş mesajına uzun bas → Kopyala → bu butona dokun.</p>
+
+  <div class="card">
+    <label class="t-label" for="paste">Sipariş mesajı (ya da buraya yapıştır, rapor kendiliğinden oluşur)</label>
+    <textarea id="paste" class="t-field" rows="6" placeholder="Merhaba, MemurOl Premium (199 TL) için ödeme yaptım.&#10;Sipariş kodu: MO-XXXX&#10;Ad: ..."></textarea>
+    <button class="btn btn-ghost" id="parseBtn" type="button" style="margin-top:10px">Mesajdan doldur</button>
+  </div>
+
+  <div class="card grid2">
+    <div><label class="t-label" for="f_name">Ad</label><input class="t-field" id="f_name"></div>
+    <div><label class="t-label" for="f_code">Sipariş kodu</label><input class="t-field" id="f_code"></div>
+    <div><label class="t-label" for="f_edu">Öğrenim</label>
+      <select class="t-field" id="f_edu"><option>Ortaöğretim</option><option>Ön lisans</option><option selected>Lisans</option><option>Yüksek lisans</option></select></div>
+    <div><label class="t-label" for="f_prog">Bölüm</label><input class="t-field" id="f_prog"></div>
+    <div><label class="t-label" for="f_score">Puan</label><input class="t-field" id="f_score" inputmode="decimal"></div>
+    <div><label class="t-label" for="f_plan">Paket</label>
+      <select class="t-field" id="f_plan"><option value="rapor">Tercih Raporu</option><option value="premium" selected>Premium</option><option value="pro">Profesyonel</option></select></div>
+    <div class="span2"><label class="t-label" for="f_cities">Şehirler (virgülle; boşsa Tüm Türkiye)</label><input class="t-field" id="f_cities"></div>
+    <div class="span2"><label class="t-label" for="f_prio">Öncelik</label>
+      <select class="t-field" id="f_prio"><option value="yerles">Bir yere yerleşmek</option><option value="denge" selected>Dengeli</option><option value="yer">İstediğim şehir</option></select></div>
+  </div>
+
+  <div class="card grid2">
+    <div><label class="t-label" for="f_gender">Cinsiyet</label>
+      <select class="t-field" id="f_gender"><option value="">Belirtilmedi</option><option>Kadın</option><option>Erkek</option></select></div>
+    <div><label class="t-label" for="f_lic">Ehliyet (B, C, D · Yok · boş)</label><input class="t-field" id="f_lic" placeholder="ör. B"></div>
+    <div><label class="t-label" for="f_yds">YDS puanı (boş = bilinmiyor)</label><input class="t-field" id="f_yds" inputmode="decimal"></div>
+    <div><label class="t-label" for="f_docsSet">Belgeler</label>
+      <select class="t-field" id="f_docsSet"><option value="">Belirtilmedi</option><option value="1">Cevaplandı (işaretsizler yok)</option></select></div>
+    <div class="span2" id="f_docs"></div>
+    <div class="span2"><label><input type="checkbox" id="f_skipKurum"> Kurum özel şartlı (kontrol edilecek) kadroları listeye alma</label></div>
+  </div>
+
+  <button class="btn btn-ghost btn-block" id="buildBtn" type="button">Bilgileri değiştirdim, raporu yenile</button>
+  <p class="t-err" id="status"></p>
+  <div id="tools" hidden>
+    <p class="t-hint">Satırdaki × ile kadroyu çıkarabilirsin; liste yeniden sıralanır ve boşluk uygun kadroyla dolar.</p>
+    <button class="btn btn-gold btn-block btn-lg" id="printBtn" type="button">PDF olarak kaydet</button>
+    <button class="btn btn-ghost btn-block" id="codesBtn" type="button" style="margin-top:10px">📋 AİS kod listesini kopyala (WhatsApp'a yapıştır)</button>
+    <p class="t-small">Yazdır ekranında hedef olarak "PDF olarak kaydet"i seç. Dosya adı: <b id="fname"></b></p>
+  </div>
+</div></main>
+
+<!-- RAPOR: ekranda önizleme, yazdırınca PDF -->
+<article id="report" hidden></article>
+
+
+<script src="../config.js?v=mxsulzoq"></script>
+<script src="rapor.js?v=mxsulzoq"></script>
+</body>
+</html>

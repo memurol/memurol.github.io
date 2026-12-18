@@ -1,0 +1,354 @@
+window.MO_VERIFY={"kty":"EC","x":"rrdXzIAjR39CumS51jMYBSTAROfleanrNi46HMRzglE","y":"QFnf9snoD24yjYawL8aA86GnGdpDAMJTrJzeaZvBUSk","crv":"P-256"};
+/* MemurOl rapor hazırlama aracı: sipariş mesajından kişiye özel tercih raporu (PDF) üretir.
+ * Atama mantığı uygulamadaki src/lib/atama.ts ile aynıdır: bölüm uyumu (nitelik kodu), şans (geçmiş taban ±1,5), akıllı sıralama.
+ * Müşteri verisi hiçbir yere gönderilmez; Supabase'ten yalnızca herkese açık kadro verisi okunur. */
+(() => {
+  const C = window.MO_CONFIG;
+  const SCORE = { 'Ortaöğretim': 'P94', 'Ön lisans': 'P93', 'Lisans': 'P3', 'Yüksek lisans': 'P3' };
+  const PLAN_NAME = { rapor: 'Tercih Raporu', premium: 'Premium', pro: 'Profesyonel' };
+  const PRIO = { yerles: 'Bir yere yerleşmek', denge: 'Dengeli', yer: 'İstediğim şehir' };
+  const $ = (s) => document.querySelector(s);
+  const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
+  const num = (s) => parseFloat(String(s).replace(',', '.')) || 0;
+  const low = (s) => String(s).toLocaleLowerCase('tr').trim();
+  const fmt = (n) => (n == null ? '—' : n.toFixed(2).replace('.', ','));
+
+  // ---------------------------------------------------------------- özel şartlar (uygulamadaki specialCodes.ts ile aynı)
+  // auto: cinsiyet, ehliyet, YDS · belge: kullanıcının işaretledikleri · bilgi (vardiya, arazi): elemez · kurum özel şartı: "kontrol et"
+  const OZEL = (() => {
+    const INFO = new Set(['7300', '7257', '7247', '7248']);
+    const LIC = { 6506: 'B', 6510: 'C', 6514: 'D', 6516: 'G' };
+    const UP = { B: ['B', 'C', 'D', 'E'], C: ['C', 'E'], D: ['D', 'E'], G: ['G'] };
+    const YDS = { 7107: 90, 7113: 60, 7115: 50 };
+    const DOCS = [['avukat', 'Avukatlık ruhsatı', ['7205', '7207']], ['guvenlik', 'Özel güvenlik kimlik kartı', ['6551']], ['bilgisayar', 'MEB bilgisayar işletmenliği sertifikası', ['6225']], ['ates', 'Kalorifer/doğalgaz ateşçiliği sertifikası', ['6251', '6297']]];
+    const DOC_OF = {};
+    DOCS.forEach(([k, , cs]) => cs.forEach((c) => (DOC_OF[c] = k)));
+    const isEdu = (c) => /^[2345]\d{3}$/.test(c);
+    const one = (c, p) => {
+      if (isEdu(c) || INFO.has(c)) return 'ok';
+      if (c === '1101' || c === '1103') return !p.gender ? 'unknown' : (c === '1101') === (p.gender === 'Erkek') ? 'ok' : 'no';
+      if (LIC[c]) {
+        const own = p.lic || [];
+        if (own.some((o) => UP[LIC[c]].includes(o))) return 'ok';
+        return p.noLic || (own.length && LIC[c] !== 'G') ? 'no' : 'unknown';
+      }
+      if (YDS[c]) { const y = parseFloat(String(p.yds || '').replace(',', '.')); return isNaN(y) ? 'unknown' : y >= YDS[c] ? 'ok' : 'no'; }
+      if (DOC_OF[c]) return !p.docsSet ? 'unknown' : (p.docs || []).includes(DOC_OF[c]) ? 'ok' : 'no';
+      return 'unknown';
+    };
+    /** v: ok | no | unknown · u: kontrol edilmesi gereken kodlar */
+    const verdict = (codes, p) => {
+      const u = [];
+      for (const c of codes || []) { const v = one(c, p); if (v === 'no') return { v: 'no', u: [] }; if (v === 'unknown') u.push(c); }
+      return { v: u.length ? 'unknown' : 'ok', u };
+    };
+    return { verdict, DOCS, INFO };
+  })();
+  $('#f_docs').innerHTML = OZEL.DOCS.map(([k, l]) => `<label style="display:inline-block;margin:4px 12px 4px 0"><input type="checkbox" data-doc="${k}"> ${esc(l)}</label>`).join('');
+
+  // ---------------------------------------------------------------- mesajdan doldur
+  // Özel şartlar (sitedeki 5. soru ya da ?guncelle mesajı)
+  const fillOzel = (get) => {
+    const g = get('Cinsiyet'); $('#f_gender').value = /kadın/i.test(g) ? 'Kadın' : /erkek/i.test(g) ? 'Erkek' : '';
+    const li = get('Ehliyet'); $('#f_lic').value = /yok/i.test(li) ? 'Yok' : /belirtilmedi/i.test(li) ? '' : li;
+    const y = get('YDS'); $('#f_yds').value = /\d/.test(y) ? y : '';
+    const dl = get('Belgeler'); const answered = !!dl && !/belirtilmedi/i.test(dl);
+    $('#f_docsSet').value = answered ? '1' : '';
+    document.querySelectorAll('[data-doc]').forEach((cb) => { const l = OZEL.DOCS.find(([k]) => k === cb.dataset.doc)[1]; cb.checked = answered && dl.toLocaleLowerCase('tr').includes(l.toLocaleLowerCase('tr')); });
+  };
+  const fillFromMessage = () => {
+    const t = $('#paste').value;
+    const get = (k) => (t.match(new RegExp(`^\\s*${k}\\s*:\\s*(.+)$`, 'mi')) || [])[1]?.trim() || '';
+    // Müşterinin sonradan gönderdiği "özel şart bilgilerim" mesajı: yalnızca şart alanları güncellenir, mevcut sipariş bilgileri kalır
+    if (!get('Bölüm') && get('Cinsiyet')) { fillOzel(get); $('#status').textContent = 'Özel şart bilgileri güncellendi.'; return !!$('#f_prog').value && !!$('#f_score').value; }
+    const plan = /Profesyonel/i.test(t) ? 'pro' : /Premium/i.test(t) ? 'premium' : /Tercih Raporu/i.test(t) ? 'rapor' : '';
+    if (plan) $('#f_plan').value = plan;
+    $('#f_code').value = get('Sipariş kodu');
+    $('#f_name').value = get('Ad');
+    const edu = get('Öğrenim'); if (SCORE[edu]) $('#f_edu').value = edu;
+    $('#f_prog').value = get('Bölüm');
+    const sc = get('Puan').match(/(\d+[.,]?\d*)\s*$/); $('#f_score').value = sc ? sc[1] : '';
+    const ci = get('Şehirler'); $('#f_cities').value = /tüm türkiye/i.test(ci) ? '' : ci;
+    const pr = get('Öncelik'); const pk = Object.keys(PRIO).find((k) => PRIO[k] === pr); if (pk) $('#f_prio').value = pk;
+    fillOzel(get);
+    $('#status').textContent = plan ? '' : 'Mesajda paket bulunamadı; elle seç.';
+    return !!$('#f_prog').value && !!$('#f_score').value;
+  };
+  // Tek dokunuş: mesajdan doldur + raporu oluştur + rapora kaydır
+  const auto = async () => { if (!fillFromMessage()) { $('#status').textContent = 'Mesajda bölüm/puan bulunamadı; bunun bir MemurOl sipariş mesajı olduğundan emin ol.'; return; } removed = new Set(); await build(); if (!$('#report').hidden) $('#report').scrollIntoView({ behavior: 'smooth' }); };
+  $('#parseBtn').onclick = auto;
+  $('#paste').addEventListener('paste', () => setTimeout(auto, 50));
+  $('#clipBtn').onclick = async () => {
+    try { $('#paste').value = await navigator.clipboard.readText(); auto(); }
+    catch { $('#status').textContent = 'Panoya erişilemedi; mesajı aşağıdaki kutuya yapıştır.'; $('#paste').focus(); }
+  };
+
+  // ---------------------------------------------------------------- veri
+  async function sb(path) {
+    const r = await fetch(`${C.supabaseUrl}/rest/v1/${path}`, { headers: { apikey: C.supabaseKey } });
+    if (!r.ok) throw new Error(`Supabase ${r.status}`);
+    return r.json();
+  }
+  const cache = {};
+  async function load(type) {
+    if (cache[type]) return cache[type];
+    const per = (await sb('atama_periods?select=id,max_choices&order=opens_at.desc.nullslast&limit=1'))[0];
+    if (!per) throw new Error('Kadro verisi yok: ÖSYM kılavuzu henüz yüklenmedi.');
+    const rows = [];
+    for (let from = 0; ; from += 1000) {
+      const page = await sb(`atama_positions?select=code,title,city,quota,qualification_codes,institutions(name)&period_id=eq.${encodeURIComponent(per.id)}&score_type=eq.${type}&order=code&offset=${from}&limit=1000`);
+      rows.push(...page);
+      if (page.length < 1000) break;
+    }
+    const quals = [...new Set(rows.flatMap((r) => r.qualification_codes || []))];
+    const dict = {};
+    for (let i = 0; i < quals.length; i += 300) (await sb(`qualification_codes?select=code,description&code=in.(${quals.slice(i, i + 300).join(',')})`)).forEach((q) => (dict[q.code] = q.description));
+    const base = {}, term = {};
+    const codes = rows.map((r) => r.code);
+    for (let i = 0; i < codes.length; i += 150) (await sb(`atama_history?select=code,term,base_score&code=in.(${codes.slice(i, i + 150).join(',')})&order=term.desc`)).forEach((h) => { if (!(h.code in base)) { base[h.code] = h.base_score == null ? null : Number(h.base_score); term[h.code] = h.term; } });
+    return (cache[type] = { period: per.id, max: per.max_choices || 30, rows, dict, base, term });
+  }
+
+  // ---------------------------------------------------------------- atama mantığı (atama.ts)
+  const ALIAS = { 'veteriner hekimliği': ['veteriner', 'veterinerlik'], veteriner: ['veteriner hekimliği'], paramedik: ['ilk ve acil yardım'], 'ilk ve acil yardım': ['paramedik'], 'iş makineleri operatörlüğü': ['iş makineleri'], 'siyaset bilimi ve kamu yönetimi': ['kamu yönetimi ve siyaset bilimi'], 'kamu yönetimi ve siyaset bilimi': ['siyaset bilimi ve kamu yönetimi'], veterinerlik: ['veteriner sağlık'], 'anadolu imam hatip lisesi': ['imam hatip', 'anadolu imam hatip lisesi programı', 'imam hatip lisesi programı'], 'raylı sistemler elektrik ve elektronik': ['raylı sistemler elektrik ve elektronik teknolojisi', 'raylı sistemler elektrik elektronik teknolojisi'] };
+  const cleanClause = (s) =>
+    String(s || '')
+      .toLocaleLowerCase('tr').replace(/â/g, 'a').replace(/î/g, 'i').replace(/û/g, 'u')
+      .replace(/\([^)]*\)/g, ' ')
+      .replace(/ortaöğretim kurumlarının\s+/g, '')
+      .replace(/\s+(?:ön\s?lisans|lisans|yüksek\s?lisans)\s*(?:programlarının birinden|programından|bölümlerinin birinden|bölümünden|alanında|dalında)?\s*(?:mezun olmak|yapmış olmak)?\.?/g, '|')
+      .replace(/\s+alanı(?:nın)?(?:\s+ve\s+dalları(?:nın|ndan)?|\s+[^,;]+?\s+dalı(?:nın(?:\s+birinden)?|ndan))?(?:\s+mezun olmak)?\.?/g, '|')
+      .replace(/\s+alanından(?:\s+ve\s+dallarından)?(?:\s+mezun olmak)?\.?/g, '|')
+      .replace(/\s+(?:mezun olmak|yapmış olmak)\.?/g, '|')
+      .replace(/,|;|\s+veya\s+|\s+ya da\s+/g, '|')
+      .replace(/[^a-zçğıöşüâîû0-9|]+/g, ' ')
+      .split('|')
+      .map((p) => p.trim())
+      .filter(Boolean)
+      .join('|');
+  const programFits = (codes, program, dict, eduLevel) => {
+    const grad = codes.filter((x) => /^5\d{3}$/.test(x));
+    const edu = codes.filter((x) => /^[234]\d{3}$/.test(x));
+    if (grad.length && eduLevel && eduLevel !== 'Yüksek lisans') return false;
+    const base = cleanClause(program);
+    if (!edu.length && !grad.length) {
+      if (codes.some((c) => /sağlık fizikçisi/i.test(dict[c] ?? ''))) return /fizik/.test(base);
+      return true;
+    }
+    if (edu.some((x) => /^[234]001$/.test(x))) return true;
+    if (!base) return false;
+    const targets = [base, ...(ALIAS[base] || [])];
+    const check = [...edu, ...(eduLevel === 'Yüksek lisans' ? grad : [])];
+    return check.some((x) => {
+      const hay = `|${cleanClause(dict[x] ?? '')}|`;
+      return targets.some((t) => hay.includes(`|${t}|`));
+    });
+  };
+  const tierOf = (me, b) => (b == null ? 'veri' : me - b >= 1.5 ? 'guvence' : me - b >= -1.5 ? 'gercekci' : 'hedef');
+  const TIER = { hedef: ['Hedef', 'danger'], gercekci: ['Gerçekçi', 'check'], guvence: ['Güvence', 'ok'], veri: ['Yeni kadro', ''] };
+
+  let removed = new Set(), last = null;
+
+  function select(D, f) {
+    const me = num(f.score);
+    const wantAll = f.cities.length === 0;
+    const inCity = (r) => wantAll || f.cities.includes(low(r.city));
+    const all = D.rows
+      .filter((r) => !removed.has(r.code) && programFits(r.qualification_codes || [], f.program, D.dict, f.edu))
+      .map((r) => ({ r, o: OZEL.verdict(r.qualification_codes, f) }))
+      .filter(({ o }) => o.v !== 'no' && !(f.skipKurum && o.v === 'unknown'))
+      // special: adayın kendisinin kontrol etmesi gereken şartlar (profilden çözülenler ve bilgi kodları gösterilmez)
+      .map(({ r, o }) => ({ ...r, base: D.base[r.code] ?? null, term: D.term[r.code] || '', tier: tierOf(me, D.base[r.code] ?? null), special: o.u }));
+    const local = all.filter(inCity);
+    if (f.plan === 'rapor') {
+      // Temel rapor: uygun kadroların tamamı (en çok 80), şansa göre
+      const order = { hedef: 0, gercekci: 1, guvence: 2, veri: 3 };
+      return { list: local.sort((a, b) => order[a.tier] - order[b.tier] || (b.base ?? 0) - (a.base ?? 0)).slice(0, 80), total: local.length, outside: 0, ranked: false };
+    }
+    const max = D.max;
+    const by = (t) => local.filter((r) => r.tier === t);
+    const q = f.prio === 'yerles' ? { hedef: 4, gercekci: 10, veri: 2 } : f.prio === 'yer' ? { hedef: 10, gercekci: 12, veri: 3 } : { hedef: 7, gercekci: 12, veri: 3 };
+    const hedef = by('hedef').filter((r) => me - r.base >= -8).sort((a, b) => b.base - a.base).reverse(); // puana en yakın zorlar önce
+    const pick = [];
+    const take = (arr, n) => { for (const r of arr) { if (pick.length >= max || n <= 0) break; if (!pick.includes(r)) { pick.push(r); n--; } } };
+    take(hedef, q.hedef);
+    take(by('gercekci').sort((a, b) => b.base - a.base), q.gercekci);
+    take(by('veri'), q.veri);
+    take(by('guvence').sort((a, b) => b.base - a.base), max - pick.length); // kalan yer: puanına en yakın güvenceler
+    take(by('gercekci').sort((a, b) => b.base - a.base), max - pick.length);
+    take(hedef, max - pick.length);
+    // Hâlâ boş hak varsa: geçmiş tabanı olmayan (yeni) kadrolar, sonra puanına uzak zorlar. 30 hakkı boşa bırakma.
+    take(by('veri'), max - pick.length);
+    take(by('hedef').sort((a, b) => a.base - b.base), max - pick.length);
+    // Güvence yoksa (istediğim şehir öncelikli değilse) şehir dışından en yakın güvenceler eklenir
+    let outside = 0;
+    const safeNeed = (f.prio === 'yerles' ? 6 : 3) - pick.filter((r) => r.tier === 'guvence').length;
+    if (safeNeed > 0 && f.prio !== 'yer') {
+      const extra = all.filter((r) => !inCity(r) && r.tier === 'guvence').sort((a, b) => b.base - a.base).slice(0, safeNeed);
+      for (const r of extra) { r.outside = true; if (pick.length >= max) pick.splice(pick.findIndex((x) => x.tier === 'hedef') >= 0 ? pick.map((x) => x.tier).lastIndexOf('hedef') : pick.length - 1, 1); pick.push(r); outside++; }
+    }
+    // Akıllı sıralama: taban yüksek (zor) üstte, güvence altta; verisi olmayan en üstte (atama.ts smartOrder)
+    pick.sort((a, b) => (b.base ?? 101) - (a.base ?? 101));
+    return { list: pick, total: local.length, outside, ranked: true };
+  }
+
+  // ---------------------------------------------------------------- rapor
+  function form() {
+    return {
+      name: $('#f_name').value.trim() || 'Aday', code: $('#f_code').value.trim(), edu: $('#f_edu').value, program: $('#f_prog').value.trim(),
+      score: $('#f_score').value.trim(), plan: $('#f_plan').value, prio: $('#f_prio').value,
+      cities: $('#f_cities').value.split(',').map(low).filter(Boolean),
+      gender: $('#f_gender').value, yds: $('#f_yds').value.trim(),
+      noLic: /^yok$/i.test($('#f_lic').value.trim()), lic: /^yok$/i.test($('#f_lic').value.trim()) ? [] : $('#f_lic').value.toUpperCase().split(/[\s,]+/).filter(Boolean),
+      docsSet: $('#f_docsSet').value === '1', docs: [...document.querySelectorAll('[data-doc]:checked')].map((x) => x.dataset.doc),
+      skipKurum: $('#f_skipKurum').checked,
+    };
+  }
+
+  async function build() {
+    const f = form(); const st = $('#status');
+    if (!f.program || !(num(f.score) >= 40)) { st.textContent = 'Bölüm ve puan gerekli.'; return; }
+    st.textContent = 'Kadrolar yükleniyor…';
+    let D;
+    try { D = await load(SCORE[f.edu]); } catch (e) { st.textContent = e.message; return; }
+    const S = select(D, f); last = { D, f };
+    st.textContent = `${S.total} uygun kadro bulundu.`;
+    render(D, f, S);
+    $('#tools').hidden = false;
+    const fn = `MemurOl-Tercih-${(f.name || 'Aday').replace(/\s+/g, '-')}-${f.code || ''}.pdf`.replace(/-\.pdf$/, '.pdf');
+    $('#fname').textContent = fn; document.title = fn.replace(/\.pdf$/, '');
+  }
+
+  function render(D, f, S) {
+    const me = num(f.score);
+    const cnt = (t) => S.list.filter((r) => r.tier === t).length;
+    const specials = [...new Set(S.list.flatMap((r) => r.special))].sort();
+    const date = new Date().toLocaleDateString('tr-TR', { day: 'numeric', month: 'long', year: 'numeric' });
+    const cityTxt = f.cities.length ? f.cities.map((c) => c.replace(/^./, (x) => x.toLocaleUpperCase('tr'))).join(', ') : 'Tüm Türkiye';
+    const rows = S.list.map((r, i) => {
+      const [lab, tone] = TIER[r.tier];
+      return `<tr>
+        <td class="n">${S.ranked ? i + 1 : ''}</td>
+        <td class="code">${esc(r.code)}</td>
+        <td><b>${esc(r.title)}</b><br><span class="sub">${esc(r.institutions?.name || '')}</span>${r.special.length ? `<br><span class="sp">Kontrol et: ${r.special.map(esc).join(', ')}</span>` : ''}</td>
+        <td>${esc(r.city)}${r.outside ? '<br><span class="sp">şehir dışı güvence</span>' : ''}</td>
+        <td class="c">${r.quota ?? ''}</td>
+        <td class="c">${fmt(r.base)}${r.term && r.base != null ? `<br><span class="sub">${esc(r.term)}</span>` : ''}</td>
+        <td><span class="t-tag ${tone}">${lab}</span></td>
+        <td class="x no-print"><button type="button" data-rm="${esc(r.code)}" title="Çıkar">×</button></td>
+      </tr>`;
+    }).join('');
+    const rep = $('#report');
+    rep.hidden = false;
+    rep.innerHTML = `
+      <div class="no-print r-actions">${window.MO_VERIFY ? `<button type="button" class="btn btn-primary btn-block btn-lg" id="codesTop">📋 AİS kodlarını sırayla kopyala</button><button type="button" class="btn btn-gold btn-block" id="printTop" style="margin-top:8px">PDF olarak kaydet</button><p class="t-small" style="margin-top:8px">Şartını sağlamadığın ya da gitmek istemediğin kadroyu × ile çıkar; boşalan yer uygun kadroyla dolar.</p>` : `<button type="button" class="btn btn-gold btn-block btn-lg" id="printTop">Kontrol ettim · PDF olarak kaydet</button>`}</div>
+      <header class="r-head">
+        <div class="r-brand"><img src="/assets/mark.png" alt=""><span>Memur<b>Ol</b></span></div>
+        <div class="r-meta">${esc(date)}${f.code ? `<br>Sipariş: ${esc(f.code)}` : ''}</div>
+      </header>
+      <h1 class="r-title">Kişiye Özel Tercih Raporu</h1>
+      <p class="r-sub">KPSS 2026/2 merkezi yerleştirme · ${esc(PLAN_NAME[f.plan])}</p>
+      <table class="r-prof"><tr><td>Aday</td><td><b>${esc(f.name)}</b></td><td>Puan</td><td><b>KPSS ${SCORE[f.edu]} ${esc(f.score)}</b></td></tr>
+        <tr><td>Öğrenim</td><td>${esc(f.edu)} · ${esc(f.program)}</td><td>Şehir</td><td>${esc(cityTxt)}</td></tr>
+        <tr><td>Öncelik</td><td colspan="3">${esc(PRIO[f.prio])}</td></tr></table>
+      <div class="r-sum">
+        <div><b>${S.total}</b><span>bölümüne uygun kadro</span></div>
+        <div class="danger"><b>${cnt('hedef')}</b><span>Hedef</span></div>
+        <div class="check"><b>${cnt('gercekci')}</b><span>Gerçekçi</span></div>
+        <div class="ok"><b>${cnt('guvence')}</b><span>Güvence</span></div>
+      </div>
+      ${S.ranked ? `<p class="r-note"><b>Bu liste AİS'e bu sırayla girilmek üzere hazırlandı.</b> Taban puanı yüksek (zor) kadrolar üstte, puanının rahat yettiği güvence kadroları altta. Yerleştirme, puanının yettiği ilk tercihte durur.${S.outside ? ` Seçtiğin şehirlerde yeterli güvence olmadığı için ${S.outside} şehir dışı güvence kadrosu eklendi; istemezsen AİS'e girmeden çıkarabilirsin.` : ''}</p>`
+      : `<p class="r-note">Bölümüne ve puan türüne uyan kadrolar şansına göre gruplandı. Listeni kurarken zor kadroları üste, güvence kadrolarını alta koy.</p>`}
+      <table class="r-list">
+        <thead><tr><th>${S.ranked ? 'Sıra' : ''}</th><th>Kadro kodu</th><th>Kadro</th><th>İl</th><th>Kont.</th><th>Geçmiş taban</th><th>Şans</th><th class="no-print"></th></tr></thead>
+        <tbody>${rows || '<tr><td colspan="8">Uygun kadro bulunamadı.</td></tr>'}</tbody>
+      </table>
+      ${specials.length ? `<h2 class="r-h2">Özel şart kodları</h2><p class="r-small">Cinsiyet, ehliyet, YDS ve belge şartlarını senin bilgilerine göre zaten kontrol ettik. Aşağıdaki şartları kılavuzdan oku; sağlamıyorsan o kadroyu AİS'e girme, yerleşirsen ataman yapılmaz.</p>
+        <dl class="r-codes">${specials.map((c) => `<dt>${esc(c)}</dt><dd>${esc(D.dict[c] || 'Açıklama için ÖSYM kılavuzuna bak.')}</dd>`).join('')}</dl>` : ''}
+      <h2 class="r-h2">AİS'e giriş</h2>
+      <ol class="r-steps"><li>ais.osym.gov.tr adresine T.C. kimlik numaran ve ÖSYM şifrenle ya da e-Devlet ile gir.</li>
+        <li>Tercih işlemleri bölümünde KPSS-2026/2 tercihini aç.</li>
+        <li>Kadro kodlarını bu listedeki sırayla gir, <b>kaydet ve onayla</b>. Ekrandaki listeyi kontrol edip ekran görüntüsünü al.</li>
+        <li>Son gün: 24 Aralık 2026, 23.59. Son saate bırakma.</li></ol>
+      <footer class="r-foot">Geçmiş taban puanları ${esc(D.period)} kadrolarıyla eşleştirilen önceki dönem en küçük puanlarıdır; her dönem değişir ve yerleşme garantisi vermez. Bağlayıcı olan ÖSYM kılavuzudur. MemurOl bağımsız bir bilgilendirme hizmetidir, ÖSYM ile bağlantısı yoktur. · memurol.github.io/tercih · WhatsApp +${esc(C.whatsapp)}</footer>`;
+    $('#printTop').onclick = () => window.print();
+    if ($('#codesTop')) $('#codesTop').onclick = () => $('#codesBtn').click();
+    rep.querySelectorAll('[data-rm]').forEach((b) => (b.onclick = () => { removed.add(b.dataset.rm); render(last.D, last.f, select(last.D, last.f)); }));
+  }
+
+  $('#buildBtn').onclick = () => { removed = new Set(); build(); };
+  $('#printBtn').onclick = () => window.print();
+  // Müşteri AİS'te her satıra bir kod girer: PDF'in yanında kopyala-yapıştır kolaylığı için sıralı kod listesi
+  $('#codesBtn').onclick = async () => {
+    if (!last) return;
+    const S = select(last.D, last.f);
+    const lines = S.list.map((r, i) => `${i + 1}) ${r.code}`);
+    const txt = [`📋 AİS tercih kodların (${last.f.name || 'Aday'}), sırasıyla:`, '', ...lines, '', "ais.osym.gov.tr → Tercih işlemleri: kodları bu sırayla gir, en sonda KAYDET'e bas. Son gün 24 Aralık 23.59."].join('\n');
+    try { await navigator.clipboard.writeText(txt); $('#codesBtn').textContent = '✓ Kopyalandı, WhatsApp\'a yapıştır'; }
+    catch { prompt('Kopyala:', txt); }
+    setTimeout(() => ($('#codesBtn').textContent = "📋 AİS kod listesini kopyala (WhatsApp'a yapıştır)"), 2500);
+  };
+
+  // ---------------------------------------------------------------- imzalı müşteri linki
+  // Panel (MO_SIGN var): formdaki bilgileri gizli anahtarla imzalar, müşteriye gönderilecek linki kopyalar.
+  // Müşteri sayfası (/tercih/rapor/): linkteki imzayı herkese açık anahtarla doğrular, raporu müşterinin cihazında oluşturur.
+  const B64 = { enc: (u8) => btoa(String.fromCharCode(...u8)).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, ''), dec: (s) => Uint8Array.from(atob(s.replace(/-/g, '+').replace(/_/g, '/')), (c) => c.charCodeAt(0)) };
+  const ALG = { name: 'ECDSA', namedCurve: 'P-256' }, SIG = { name: 'ECDSA', hash: 'SHA-256' };
+  const FIELDS = { n: 'f_name', c: 'f_code', e: 'f_edu', p: 'f_prog', s: 'f_score', pl: 'f_plan', ci: 'f_cities', pr: 'f_prio', g: 'f_gender', l: 'f_lic', y: 'f_yds', ds: 'f_docsSet' };
+  const pack = () => {
+    const o = {};
+    for (const [k, id] of Object.entries(FIELDS)) { const v = $('#' + id).value.trim(); if (v) o[k] = v; }
+    const d = [...document.querySelectorAll('[data-doc]:checked')].map((x) => x.dataset.doc); if (d.length) o.d = d;
+    if ($('#f_skipKurum').checked) o.sk = 1;
+    if (removed.size) o.rm = [...removed];
+    return o;
+  };
+  const unpack = (o) => {
+    for (const [k, id] of Object.entries(FIELDS)) $('#' + id).value = o[k] || ($('#' + id).tagName === 'SELECT' ? $('#' + id).options[0].value : '');
+    if (o.e) $('#f_edu').value = o.e; if (o.pl) $('#f_plan').value = o.pl; if (o.pr) $('#f_prio').value = o.pr;
+    document.querySelectorAll('[data-doc]').forEach((cb) => (cb.checked = (o.d || []).includes(cb.dataset.doc)));
+    $('#f_skipKurum').checked = !!o.sk;
+    removed = new Set(o.rm || []);
+  };
+  if (window.MO_SIGN) {
+    const btn = document.createElement('button');
+    btn.className = 'btn btn-primary btn-block btn-lg'; btn.type = 'button'; btn.id = 'linkBtn'; btn.style.marginTop = '10px';
+    const label = '🔗 Müşteriye rapor linki (kopyala, sohbete yapıştır)';
+    btn.textContent = label;
+    $('#printBtn').before(btn);
+    btn.onclick = async () => {
+      if (!last) return;
+      const o = pack();
+      const body = B64.enc(new TextEncoder().encode(JSON.stringify(o)));
+      const key = await crypto.subtle.importKey('jwk', window.MO_SIGN, ALG, false, ['sign']);
+      const sig = B64.enc(new Uint8Array(await crypto.subtle.sign(SIG, key, new TextEncoder().encode(body))));
+      const url = `https://memurol.github.io/tercih/rapor/#${body}.${sig}`;
+      const nm = (o.n || '').split(' ')[0];
+      const txt = `Merhaba${nm ? ' ' + nm : ''} 👋 Kişiye özel tercih raporun hazır:\n${url}\n\nRaporda "PDF olarak kaydet" ve "AİS kodlarını kopyala" butonları var. Şartını sağlamadığın bir kadro görürsen × ile çıkar, liste kendiliğinden yenilenir. Son gün 24 Aralık 23.59.`;
+      try { await navigator.clipboard.writeText(txt); btn.textContent = '✓ Kopyalandı, müşterinin sohbetine yapıştır'; } catch { prompt('Kopyala:', txt); }
+      setTimeout(() => (btn.textContent = label), 3000);
+    };
+  }
+  if (window.MO_VERIFY) {
+    (async () => {
+      const st = $('#status');
+      const [body, sig] = location.hash.slice(1).split('.');
+      const fail = (m) => { $('#report').hidden = false; $('#report').innerHTML = `<div class="card" style="max-width:560px;margin:40px auto;padding:24px"><h2>Rapor açılamadı</h2><p>${m}</p><p><a href="https://wa.me/${C.whatsapp}">WhatsApp'tan bize yaz</a></p></div>`; };
+      if (!body || !sig) return fail('Bağlantı eksik. Sana gönderilen linkin tamamını açtığından emin ol.');
+      try {
+        const key = await crypto.subtle.importKey('jwk', window.MO_VERIFY, ALG, false, ['verify']);
+        const ok = await crypto.subtle.verify(SIG, key, B64.dec(sig), new TextEncoder().encode(body));
+        if (!ok) return fail('Bu bağlantı geçerli değil.');
+        const o = JSON.parse(new TextDecoder().decode(B64.dec(body)));
+        unpack(o);
+        // Müşterinin × ile çıkardıkları bu cihazda hatırlanır
+        const RK = 'mo_rapor_rm_' + sig.slice(0, 16);
+        try { JSON.parse(localStorage.getItem(RK) || '[]').forEach((c) => removed.add(c)); } catch {}
+        const add = removed.add.bind(removed);
+        removed.add = (c) => { const r = add(c); localStorage.setItem(RK, JSON.stringify([...removed])); return r; };
+        await build();
+        if (st.textContent && $('#report').hidden) fail(st.textContent);
+      } catch { fail('Rapor yüklenemedi. İnternet bağlantını kontrol edip sayfayı yenile.'); }
+    })();
+  }
+})();
