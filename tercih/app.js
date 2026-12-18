@@ -15,7 +15,7 @@
 
   // ------------------------------------------------------------------ durum
   const KEY = 'mo_tercih_v1';
-  const st = Object.assign({ step: 0, edu: '', program: '', score: '', cities: [], priority: '', name: '', plan: 'premium', code: '' }, JSON.parse(localStorage.getItem(KEY) || '{}'));
+  const st = Object.assign({ step: 0, edu: '', program: '', score: '', cities: [], priority: '', name: '', plan: 'premium', code: '', gender: '', lic: [], noLic: false, yds: '', docs: [], docsSet: false }, JSON.parse(localStorage.getItem(KEY) || '{}'));
   if (!st.code) st.code = 'MO-' + Math.random().toString(36).slice(2, 6).toUpperCase();
   const save = () => localStorage.setItem(KEY, JSON.stringify(st));
 
@@ -27,7 +27,7 @@
       $('#presale').hidden = HAS_DATA;
       if (HAS_DATA) return;
       $('#topbar').hidden = false; $('#waitBox').hidden = false;
-      $('#baslaSub').textContent = '5 kısa soru: bilgilerini kaydet, kılavuz çıktığı gün raporun hazır olsun.';
+      $('#baslaSub').textContent = '6 kısa soru: bilgilerini kaydet, kılavuz çıktığı gün raporun hazır olsun.';
       const pill = $('#phasePill'); pill.textContent = 'KPSS 2026/2 · ÖSYM kılavuzu bekleniyor'; pill.classList.remove('live');
     });
 
@@ -45,6 +45,38 @@
       cd.textContent = `Tercihler ${Math.ceil((o - now) / 864e5)} gün sonra başlıyor`;
       cd.hidden = false;
     }
+  })();
+
+  // ---------------------------------------------------------------- özel şartlar (uygulamadaki specialCodes.ts ile aynı)
+  // auto: cinsiyet, ehliyet, YDS · belge: kullanıcının işaretledikleri · bilgi (vardiya, arazi): elemez · kurum özel şartı: "kontrol et"
+  const OZEL = (() => {
+    const INFO = new Set(['7300', '7257', '7247', '7248']);
+    const LIC = { 6506: 'B', 6510: 'C', 6514: 'D', 6516: 'G' };
+    const UP = { B: ['B', 'C', 'D', 'E'], C: ['C', 'E'], D: ['D', 'E'], G: ['G'] };
+    const YDS = { 7107: 90, 7113: 60, 7115: 50 };
+    const DOCS = [['avukat', 'Avukatlık ruhsatı', ['7205', '7207']], ['guvenlik', 'Özel güvenlik kimlik kartı', ['6551']], ['bilgisayar', 'MEB bilgisayar işletmenliği sertifikası', ['6225']], ['ates', 'Kalorifer/doğalgaz ateşçiliği sertifikası', ['6251', '6297']]];
+    const DOC_OF = {};
+    DOCS.forEach(([k, , cs]) => cs.forEach((c) => (DOC_OF[c] = k)));
+    const isEdu = (c) => /^[2345]\d{3}$/.test(c);
+    const one = (c, p) => {
+      if (isEdu(c) || INFO.has(c)) return 'ok';
+      if (c === '1101' || c === '1103') return !p.gender ? 'unknown' : (c === '1101') === (p.gender === 'Erkek') ? 'ok' : 'no';
+      if (LIC[c]) {
+        const own = p.lic || [];
+        if (own.some((o) => UP[LIC[c]].includes(o))) return 'ok';
+        return p.noLic || (own.length && LIC[c] !== 'G') ? 'no' : 'unknown';
+      }
+      if (YDS[c]) { const y = parseFloat(String(p.yds || '').replace(',', '.')); return isNaN(y) ? 'unknown' : y >= YDS[c] ? 'ok' : 'no'; }
+      if (DOC_OF[c]) return !p.docsSet ? 'unknown' : (p.docs || []).includes(DOC_OF[c]) ? 'ok' : 'no';
+      return 'unknown';
+    };
+    /** v: ok | no | unknown · u: kontrol edilmesi gereken kodlar */
+    const verdict = (codes, p) => {
+      const u = [];
+      for (const c of codes || []) { const v = one(c, p); if (v === 'no') return { v: 'no', u: [] }; if (v === 'unknown') u.push(c); }
+      return { v: u.length ? 'unknown' : 'ok', u };
+    };
+    return { verdict, DOCS, INFO };
   })();
 
   // ------------------------------------------------------------------ sihirbaz
@@ -77,6 +109,31 @@
         save(); el.querySelectorAll('.t-chip').forEach((x) => x.setAttribute('aria-pressed', st.cities.includes(x.dataset.v)));
       })),
       ok: () => st.cities.length > 0 || 'En az bir şehir seç.',
+    },
+    {
+      q: 'Kadroların özel şartları', hint: 'Bazı kadrolar cinsiyet, ehliyet, YDS ya da belge ister. Sağlamadığın şartı isteyen kadroları listene koymayız. Emin değilsen boş bırak.',
+      render: () => {
+        const chip = (g, v, on, label = v) => `<button type="button" class="t-chip" data-g="${g}" data-v="${esc(v)}" aria-pressed="${on}">${esc(label)}</button>`;
+        return `<p class="t-label">Cinsiyet</p><div class="t-chips">${['Kadın', 'Erkek'].map((v) => chip('gender', v, st.gender === v)).join('')}</div>
+        <p class="t-label">Sürücü belgen</p><div class="t-chips">${['B', 'C', 'D'].map((v) => chip('lic', v, st.lic.includes(v), `${v} sınıfı`)).join('')}${chip('lic', 'yok', st.noLic, 'Yok')}</div>
+        <label class="t-label" for="yds">YDS / YÖKDİL İngilizce puanın</label><input class="t-field" id="yds" inputmode="decimal" placeholder="Yoksa boş bırak" value="${esc(st.yds)}">
+        <p class="t-label">Sende olan belgeler <small class="t-hint">(işaretlemediklerin yok sayılır)</small></p><div class="t-chips">${OZEL.DOCS.map(([k, l]) => chip('docs', k, st.docs.includes(k), l)).join('')}</div>`;
+      },
+      bind: (el) => {
+        el.querySelectorAll('.t-chip').forEach((b) => (b.onclick = () => {
+          const g = b.dataset.g, v = b.dataset.v;
+          if (g === 'gender') st.gender = st.gender === v ? '' : v;
+          if (g === 'lic') { if (v === 'yok') { st.noLic = !st.noLic; st.lic = []; } else { st.noLic = false; st.lic = st.lic.includes(v) ? st.lic.filter((x) => x !== v) : [...st.lic, v]; } }
+          if (g === 'docs') st.docs = st.docs.includes(v) ? st.docs.filter((x) => x !== v) : [...st.docs, v];
+          save();
+          el.querySelectorAll('.t-chip').forEach((x) => {
+            const gg = x.dataset.g, vv = x.dataset.v;
+            x.setAttribute('aria-pressed', gg === 'gender' ? st.gender === vv : gg === 'lic' ? (vv === 'yok' ? st.noLic : st.lic.includes(vv)) : st.docs.includes(vv));
+          });
+        }));
+        const y = $('#yds', el); y.oninput = () => { st.yds = y.value.trim(); save(); };
+      },
+      ok: () => { st.docsSet = true; save(); return true; },
     },
     {
       q: 'Senin için hangisi daha önemli?', hint: 'Listeni buna göre sıralarız.',
@@ -179,7 +236,11 @@
     const quals = [...new Set(rows.flatMap((r) => r.qualification_codes || []).filter((x) => /^[23457]\d{3}$/.test(x)))];
     const dict = {};
     for (let i = 0; i < quals.length; i += 300) (await sb(`qualification_codes?select=code,description&code=in.(${quals.slice(i, i + 300).join(',')})`)).forEach((q) => (dict[q.code] = q.description));
-    const fit = rows.filter((r) => programFits(r.qualification_codes || [], st.program, dict, st.edu));
+    const fitAll = rows.filter((r) => programFits(r.qualification_codes || [], st.program, dict, st.edu));
+    const verd = fitAll.map((r) => ({ r, o: OZEL.verdict(r.qualification_codes, st) }));
+    const fit = verd.filter((x) => x.o.v !== 'no').map((x) => x.r);
+    const ozelRemoved = verd.length - fit.length;
+    const kurum = verd.filter((x) => x.o.v === 'unknown').length;
     const base = {};
     const codes = fit.map((r) => r.code);
     for (let i = 0; i < codes.length; i += 150) (await sb(`atama_history?select=code,term,base_score&code=in.(${codes.slice(i, i + 150).join(',')})&order=term.desc`)).forEach((h) => { if (!(h.code in base)) base[h.code] = h.base_score == null ? null : Number(h.base_score); });
@@ -187,7 +248,7 @@
     const list = fit.map((r) => ({ ...r, base: base[r.code] ?? null, ch: chance(me, base[r.code] ?? null) }));
     const count = (t) => list.filter((x) => x.ch.tone === t).length;
     list.sort((a, b) => (b.base ?? 101) - (a.base ?? 101));
-    return { total: list.length, ok: count('ok'), check: count('check'), danger: count('danger'), sample: list };
+    return { total: list.length, ok: count('ok'), check: count('check'), danger: count('danger'), sample: list, ozelRemoved, kurum };
   }
 
   async function finish() {
@@ -207,6 +268,7 @@
       body = `<h3>${esc(st.name)}, sana uygun ${a.total} kadro bulduk</h3>${summary}
         <div class="t-tiers"><div class="t-tier danger"><b>${a.danger}</b><span>Hedef</span></div><div class="t-tier check"><b>${a.check}</b><span>Gerçekçi</span></div><div class="t-tier ok"><b>${a.ok}</b><span>Güvence</span></div></div>
         ${a.ok === 0 ? '<p class="note"><b>Dikkat:</b> Seçtiğin şehirlerde güvence kadron görünmüyor. Premium raporda şehir aralığını genişleterek sana güvence tercihleri ekleriz.</p>' : ''}
+        ${a.ozelRemoved || a.kurum ? `<p class="t-hint">${a.ozelRemoved ? `Özel şartını sağlamadığın <b>${a.ozelRemoved}</b> kadro elendi. ` : ''}${a.kurum ? `<b>${a.kurum}</b> kadronun ek özel şartı var (yaş, boy, belge vb.); raporda tek tek kontrol ederiz.` : ''}</p>` : ''}
         <ul class="t-rows">${show.map((r) => row(r, false)).join('')}${lock.map((r) => row(r, true)).join('')}</ul>
         <p class="t-hint">Tam liste, akıllı sıralama ve kadro kodları raporda.</p>`;
     } else if (a && !a.total) {
@@ -282,7 +344,9 @@
     const p = PLANS.find((x) => x.id === st.plan);
     const pre = HAS_DATA === false && st.plan !== 'soru' ? ' ön sipariş' : '';
     const lines = [`Merhaba, MemurOl ${p.name} (${tl(p.price)})${pre} için ödeme yaptım.`, `Sipariş kodu: ${st.code}`];
-    if (st.done) lines.push('', `Ad: ${st.name}`, `Öğrenim: ${st.edu}`, `Bölüm: ${st.program}`, `Puan: KPSS ${SCORE[st.edu]} ${st.score}`, `Şehirler: ${st.cities.includes('*') ? 'Tüm Türkiye' : st.cities.join(', ')}`, `Öncelik: ${{ yerles: 'Bir yere yerleşmek', denge: 'Dengeli', yer: 'İstediğim şehir' }[st.priority] || '-'}`);
+    if (st.done) lines.push('', `Ad: ${st.name}`, `Öğrenim: ${st.edu}`, `Bölüm: ${st.program}`, `Puan: KPSS ${SCORE[st.edu]} ${st.score}`, `Şehirler: ${st.cities.includes('*') ? 'Tüm Türkiye' : st.cities.join(', ')}`, `Öncelik: ${{ yerles: 'Bir yere yerleşmek', denge: 'Dengeli', yer: 'İstediğim şehir' }[st.priority] || '-'}`,
+      `Cinsiyet: ${st.gender || 'Belirtilmedi'}`, `Ehliyet: ${st.noLic ? 'Yok' : st.lic.length ? st.lic.join(', ') : 'Belirtilmedi'}`, `YDS: ${st.yds || 'Belirtilmedi'}`,
+      `Belgeler: ${!st.docsSet ? 'Belirtilmedi' : st.docs.length ? OZEL.DOCS.filter(([k]) => st.docs.includes(k)).map(([, l]) => l).join(', ') : 'Yok'}`);
     if (st.plan === 'soru') lines.push('', 'Sorularım:', '1) ', '2) ', '3) ');
     lines.push('', 'Dekontu ekliyorum.');
     return lines.join('\n');
