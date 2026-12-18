@@ -159,25 +159,36 @@
   // Sipariş verdikten sonra bilgilerini tamamlayan müşteri: ?guncelle bağlantısı yalnızca özel şart sorusunu açar, ödeme ekranı yok
   const UPDATE = /guncelle/i.test(location.search + location.hash);
   const OZEL_STEP = steps.findIndex((x) => x.q === 'Kadroların özel şartları');
+  const CITY_STEP = steps.findIndex((x) => x.q === 'Hangi şehirlerde çalışmak istersin?');
+  // Önceki bilgileri bu cihazda duruyorsa şehirlerini de değiştirebilir ve tüm bilgiler tek mesajda gider
+  const UPD = st.program && st.score ? [CITY_STEP, OZEL_STEP] : [OZEL_STEP];
   const ozelLines = () => [`Cinsiyet: ${st.gender || 'Belirtilmedi'}`, `Ehliyet: ${st.noLic ? 'Yok' : st.lic.length ? st.lic.join(', ') : 'Belirtilmedi'}`, `YDS: ${st.yds || 'Belirtilmedi'}`,
     `Belgeler: ${!st.docsSet ? 'Belirtilmedi' : st.docs.length ? OZEL.DOCS.filter(([k]) => st.docs.includes(k)).map(([, l]) => l).join(', ') : 'Yok'}`];
   function sendUpdate() {
     st.docsSet = true; save();
-    const msg = ['Merhaba, raporum için özel şart bilgilerim:', ...(st.name ? [`Ad: ${st.name}`] : []), ...(st.done ? [`Sipariş kodu: ${st.code}`] : []), ...ozelLines()].join('\n');
+    const full = UPD.length > 1;
+    const plan = st.done && PLANS.find((x) => x.id === st.plan);
+    const msg = full
+      ? [`Merhaba, raporum için güncel bilgilerim:`, ...(plan ? [`Paket: ${plan.name}`] : []), ...(st.done ? [`Sipariş kodu: ${st.code}`] : []), '', ...orderLines(), ...ozelLines()].join('\n')
+      : ['Merhaba, raporum için özel şart bilgilerim:', ...(st.name ? [`Ad: ${st.name}`] : []), ...(st.done ? [`Sipariş kodu: ${st.code}`] : []), ...ozelLines()].join('\n');
     location.href = `https://wa.me/${CONFIG.whatsapp}?text=${encodeURIComponent(msg)}`;
   }
   function render() {
-    if (UPDATE) st.step = OZEL_STEP;
+    if (UPDATE && !UPD.includes(st.step)) st.step = UPD[0];
     const s = steps[st.step];
     $('#progBar').style.width = `${((st.step + 1) / steps.length) * 100}%`;
     $('#stepHost').innerHTML = `<p class="t-q">${typeof s.q === 'function' ? s.q() : s.q}</p><p class="t-hint">${s.hint}</p>${s.render()}<p class="t-err" id="err"></p>`;
     s.bind($('#stepHost'));
-    $('#backBtn').style.visibility = st.step && !UPDATE ? 'visible' : 'hidden';
-    if (UPDATE) { $('#nextBtn').textContent = "Bilgilerimi WhatsApp'tan gönder"; return; }
+    $('#backBtn').style.visibility = (UPDATE ? st.step !== UPD[0] : st.step) ? 'visible' : 'hidden';
+    if (UPDATE) { $('#nextBtn').textContent = st.step === UPD[UPD.length - 1] ? "Bilgilerimi WhatsApp'tan gönder" : 'Devam'; return; }
     $('#nextBtn').textContent = st.step === steps.length - 1 ? (HAS_DATA === false ? 'Bilgilerimi kaydet' : 'Ön analizimi göster') : 'Devam';
   }
   function go(d) {
-    if (UPDATE) { if (d > 0) sendUpdate(); return; }
+    if (UPDATE) {
+      const i = UPD.indexOf(st.step);
+      if (d > 0) { const ok = steps[st.step].ok(); if (ok !== true) { $('#err').textContent = ok; return; } if (i === UPD.length - 1) return sendUpdate(); }
+      st.step = UPD[Math.max(0, Math.min(UPD.length - 1, i + d))]; save(); render(); return;
+    }
     if (d > 0) { const ok = steps[st.step].ok(); if (ok !== true) { $('#err').textContent = ok; return; } }
     if (d > 0 && st.step === steps.length - 1) return finish();
     st.step = Math.max(0, Math.min(steps.length - 1, st.step + d)); save(); render();
@@ -355,12 +366,14 @@
     openPay();
   });
 
+  function orderLines() {
+    return [`Ad: ${st.name}`, `Öğrenim: ${st.edu}`, `Bölüm: ${st.program}`, `Puan: KPSS ${SCORE[st.edu]} ${st.score}`, `Şehirler: ${st.cities.includes('*') ? 'Tüm Türkiye' : st.cities.join(', ')}`, `Öncelik: ${{ yerles: 'Bir yere yerleşmek', denge: 'Dengeli', yer: 'İstediğim şehir' }[st.priority] || '-'}`];
+  }
   function waText() {
     const p = PLANS.find((x) => x.id === st.plan);
     const pre = HAS_DATA === false && st.plan !== 'soru' ? ' ön sipariş' : '';
     const lines = [`Merhaba, MemurOl ${p.name} (${tl(p.price)})${pre} için ödeme yaptım.`, `Sipariş kodu: ${st.code}`];
-    if (st.done) lines.push('', `Ad: ${st.name}`, `Öğrenim: ${st.edu}`, `Bölüm: ${st.program}`, `Puan: KPSS ${SCORE[st.edu]} ${st.score}`, `Şehirler: ${st.cities.includes('*') ? 'Tüm Türkiye' : st.cities.join(', ')}`, `Öncelik: ${{ yerles: 'Bir yere yerleşmek', denge: 'Dengeli', yer: 'İstediğim şehir' }[st.priority] || '-'}`,
-      ...ozelLines());
+    if (st.done) lines.push('', ...orderLines(), ...ozelLines());
     if (st.plan === 'soru') lines.push('', 'Sorularım:', '1) ', '2) ', '3) ');
     lines.push('', 'Dekontu ekliyorum.');
     return lines.join('\n');
@@ -461,7 +474,7 @@
 
   if (UPDATE) {
     render();
-    $('#baslaSub').textContent = 'Raporunu doğru hazırlayabilmemiz için kadroların özel şartlarını işaretle, tek dokunuşla bize gönder.';
+    $('#baslaSub').textContent = UPD.length > 1 ? 'Önceki bilgilerin duruyor. İstersen şehirlerini değiştir, özel şartları işaretle ve tek dokunuşla bize gönder.' : 'Raporunu doğru hazırlayabilmemiz için kadroların özel şartlarını işaretle, tek dokunuşla bize gönder.';
     setTimeout(() => $('#basla').scrollIntoView({ behavior: 'smooth' }), 300);
   } else if (st.done) dataCheck.then(finish); else render();
 })();
