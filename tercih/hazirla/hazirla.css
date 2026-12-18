@@ -44,7 +44,12 @@ select.t-field { appearance: auto; }
 
 /* PDF */
 @page { size: A4; margin: 12mm 10mm; }
+.r-list .cp { font: inherit; font-weight: 700; letter-spacing: .02em; cursor: pointer; padding: 6px 8px; border-radius: 8px; border: 1px dashed #13806C; background: #eef7f4; color: inherit; }
+.r-list .cp.done { background: #f3f3f3; border-color: #bbb; color: #777; }
+.r-list .cp.ok { background: #13806C; border-color: #13806C; color: #fff; }
+.r-list .cp.ok::after { content: ' ✓'; }
 @media print {
+  .r-list .cp { border: 0; background: none; padding: 0; color: #000; }
   body { background: #fff !important; }
   .no-print, header.site, footer.site { display: none !important; }
   #report { box-shadow: none; margin: 0; padding: 0; max-width: none; border-radius: 0; }

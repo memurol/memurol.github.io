@@ -229,7 +229,7 @@ window.MO_VERIFY={"kty":"EC","x":"rrdXzIAjR39CumS51jMYBSTAROfleanrNi46HMRzglE","
       const [lab, tone] = TIER[r.tier];
       return `<tr>
         <td class="n">${S.ranked ? i + 1 : ''}</td>
-        <td class="code">${esc(r.code)}</td>
+        <td class="code"><button type="button" class="cp" data-cp="${esc(r.code)}" title="Kodu kopyala">${esc(r.code)}</button></td>
         <td><b>${esc(r.title)}</b><br><span class="sub">${esc(r.institutions?.name || '')}</span>${r.special.length ? `<br><span class="sp">Kontrol et: ${r.special.map(esc).join(', ')}</span>` : ''}</td>
         <td>${esc(r.city)}${r.outside ? '<br><span class="sp">şehir dışı güvence</span>' : ''}</td>
         <td class="c">${r.quota ?? ''}</td>
@@ -260,7 +260,7 @@ window.MO_VERIFY={"kty":"EC","x":"rrdXzIAjR39CumS51jMYBSTAROfleanrNi46HMRzglE","
       ${S.ranked ? `<p class="r-note"><b>Bu liste AİS'e bu sırayla girilmek üzere hazırlandı.</b> Taban puanı yüksek (zor) kadrolar üstte, puanının rahat yettiği güvence kadroları altta. Yerleştirme, puanının yettiği ilk tercihte durur.${S.outside ? ` Seçtiğin şehirlerde yeterli güvence olmadığı için ${S.outside} şehir dışı güvence kadrosu eklendi; istemezsen AİS'e girmeden çıkarabilirsin.` : ''}</p>`
       : `<p class="r-note">Bölümüne ve puan türüne uyan kadrolar şansına göre gruplandı. Listeni kurarken zor kadroları üste, güvence kadrolarını alta koy.</p>`}
       <table class="r-list">
-        <thead><tr><th>${S.ranked ? 'Sıra' : ''}</th><th>Kadro kodu</th><th>Kadro</th><th>İl</th><th>Kont.</th><th>Geçmiş taban</th><th>Şans</th><th class="no-print"></th></tr></thead>
+        <thead><tr><th>${S.ranked ? 'Sıra' : ''}</th><th>Kadro kodu<span class="no-print sub"><br>dokun, kopyalanır</span></th><th>Kadro</th><th>İl</th><th>Kont.</th><th>Geçmiş taban</th><th>Şans</th><th class="no-print"></th></tr></thead>
         <tbody>${rows || '<tr><td colspan="8">Uygun kadro bulunamadı.</td></tr>'}</tbody>
       </table>
       ${specials.length ? `<h2 class="r-h2">Özel şart kodları</h2><p class="r-small">Cinsiyet, ehliyet, YDS ve belge şartlarını senin bilgilerine göre zaten kontrol ettik. Aşağıdaki şartları kılavuzdan oku; sağlamıyorsan o kadroyu AİS'e girme, yerleşirsen ataman yapılmaz.</p>
@@ -273,6 +273,12 @@ window.MO_VERIFY={"kty":"EC","x":"rrdXzIAjR39CumS51jMYBSTAROfleanrNi46HMRzglE","
       <footer class="r-foot">Geçmiş taban puanları ${esc(D.period)} kadrolarıyla eşleştirilen önceki dönem en küçük puanlarıdır; her dönem değişir ve yerleşme garantisi vermez. Bağlayıcı olan ÖSYM kılavuzudur. MemurOl bağımsız bir bilgilendirme hizmetidir, ÖSYM ile bağlantısı yoktur. · memurol.github.io/tercih · WhatsApp +${esc(C.whatsapp)}</footer>`;
     $('#printTop').onclick = () => window.print();
     if ($('#codesTop')) $('#codesTop').onclick = () => $('#codesBtn').click();
+    // AİS'te kodlar tek tek girilir: koda dokununca o kod panoya kopyalanır
+    rep.querySelectorAll('[data-cp]').forEach((b) => (b.onclick = async () => {
+      try { await navigator.clipboard.writeText(b.dataset.cp); } catch { prompt('Kopyala:', b.dataset.cp); }
+      rep.querySelectorAll('.cp.ok').forEach((x) => x.classList.remove('ok')); b.classList.add('ok', 'done');
+      setTimeout(() => b.classList.remove('ok'), 1500);
+    }));
     rep.querySelectorAll('[data-rm]').forEach((b) => (b.onclick = () => { removed.add(b.dataset.rm); render(last.D, last.f, select(last.D, last.f)); }));
   }
 
