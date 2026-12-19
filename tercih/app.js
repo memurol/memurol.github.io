@@ -264,9 +264,11 @@
       return targets.some((t) => hay.includes(`|${t}|`));
     });
   };
-  const chance = (mine, base) => {
-    if (base == null) return { label: 'Veri yok', tone: '' };
-    const d = mine - base;
+  // Rapor aracıyla aynı yerleşme göstergesi: puan farkı + kontenjan + verinin güvenilirliği ("benzer" kadrodan tahmin daha belirsiz)
+  const chance = (mine, base, term = '', quota = 1) => {
+    if (base == null) return { label: 'Yeni kadro', tone: '' };
+    const qb = Math.min(2.5, 0.8 * Math.log(Math.max(1, quota || 1)));
+    const d = /benzer/.test(term) ? mine - base - 0.5 + qb * 0.8 : mine - base + qb * 0.3;
     if (d >= 1.5) return { label: 'Güvence', tone: 'ok' };
     if (d >= -1.5) return { label: 'Gerçekçi', tone: 'check' };
     return { label: 'Hedef', tone: 'danger' };
@@ -315,9 +317,10 @@
     const kurum = verd.filter((x) => x.o.v === 'unknown').length;
     const base = {};
     const codes = fit.map((r) => r.code);
-    for (let i = 0; i < codes.length; i += 150) (await sb(`atama_history?select=code,term,base_score&code=in.(${codes.slice(i, i + 150).join(',')})&order=term.desc`)).forEach((h) => { if (!(h.code in base)) base[h.code] = h.base_score == null ? null : Number(h.base_score); });
+    const term = {};
+    for (let i = 0; i < codes.length; i += 150) (await sb(`atama_history?select=code,term,base_score&code=in.(${codes.slice(i, i + 150).join(',')})&order=term.desc`)).forEach((h) => { if (!(h.code in base)) { base[h.code] = h.base_score == null ? null : Number(h.base_score); term[h.code] = h.term; } });
     const me = num(score);
-    return { list: fit.map((r) => ({ ...r, base: base[r.code] ?? null, ch: chance(me, base[r.code] ?? null) })), ozelRemoved, kurum };
+    return { list: fit.map((r) => ({ ...r, base: base[r.code] ?? null, ch: chance(me, base[r.code] ?? null, term[r.code], r.quota) })), ozelRemoved, kurum };
   }
 
   async function analyze() {

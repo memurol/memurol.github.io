@@ -228,13 +228,6 @@ window.MO_VERIFY={"kty":"EC","x":"rrdXzIAjR39CumS51jMYBSTAROfleanrNi46HMRzglE","
       .filter(({ o }) => o.v !== 'no' && !(f.skipKurum && o.v === 'unknown'))
       // special: adayın kendisinin kontrol etmesi gereken şartlar (profilden çözülenler ve bilgi kodları gösterilmez)
       .map(({ r, o }) => ({ ...r, base: D.base[r.code] ?? null, term: D.term[r.code] || '', tier: tierOf(r._me ?? me, D.base[r.code] ?? null), special: o.u }));
-    const local = all.filter(inCity);
-    if (f.plan === 'rapor') {
-      // Temel rapor: uygun kadroların tamamı (en çok 80), şansa göre
-      const order = { hedef: 0, gercekci: 1, guvence: 2, veri: 3 };
-      return { list: local.sort((a, b) => order[a.tier] - order[b.tier] || (b.base ?? 0) - (a.base ?? 0)).slice(0, 80), total: local.length, outside: 0, ranked: false };
-    }
-    const max = D.max;
     // Yerleşme olasılığı göstergesi (büyük = daha ulaşılabilir): puan farkı + kontenjan + verinin güvenilirliği.
     // Aynı kadronun geçmiş tabanı en güvenilir veridir; "benzer" kadrodan tahmin daha belirsizdir; yeni kadronun verisi yoktur.
     // Kontenjan büyüdükçe yerleşme puanı düşme eğilimindedir (tahmin ve yeni kadroda daha etkili).
@@ -245,7 +238,15 @@ window.MO_VERIFY={"kty":"EC","x":"rrdXzIAjR39CumS51jMYBSTAROfleanrNi46HMRzglE","
       const gap = m - r.base;
       return /benzer/.test(r.term) ? gap - 0.5 + qb(r) * 0.8 : gap + qb(r) * 0.3;
     };
-    for (const r of all) r.eff = eff(r);
+    // Etiket de aynı göstergeden: sıradaki yer ile "Güvence / Gerçekçi / Hedef" her zaman tutarlı
+    for (const r of all) { r.eff = eff(r); r.tier = r.base == null ? 'veri' : r.eff >= 1.5 ? 'guvence' : r.eff >= -1.5 ? 'gercekci' : 'hedef'; }
+    const local = all.filter(inCity);
+    if (f.plan === 'rapor') {
+      // Temel rapor: uygun kadroların tamamı (en çok 80), şansa göre
+      const order = { hedef: 0, gercekci: 1, guvence: 2, veri: 3 };
+      return { list: local.sort((a, b) => order[a.tier] - order[b.tier] || a.eff - b.eff).slice(0, 80), total: local.length, outside: 0, ranked: false };
+    }
+    const max = D.max;
     const byEff = (a, b) => b.eff - a.eff;
     const cityRank = (r) => { const i = f.cities.indexOf(low(r.city)); return i < 0 ? 99 : i; };
     const outsidePool = all.filter((r) => !inCity(r)).sort(byEff);
@@ -369,6 +370,16 @@ window.MO_VERIFY={"kty":"EC","x":"rrdXzIAjR39CumS51jMYBSTAROfleanrNi46HMRzglE","
         <dl class="r-codes">${specials.map((c) => `<dt>${esc(c)}</dt><dd>${esc(OZEL.KURUM[c]?.[1] || D.dict[c] || 'Açıklama için ÖSYM kılavuzuna bak.')}</dd>`).join('')}</dl>` : ''}
       ${infos.length ? `<h2 class="r-h2">Bilmen gerekenler</h2><p class="r-small">Bu kodlar seni elemez; listendeki bazı kadrolarda geçer, tercih etmeden önce bil.</p>
         <dl class="r-codes">${infos.map((c) => `<dt>${esc(c)}</dt><dd>${esc(OZEL.KURUM[c][1])}</dd>`).join('')}</dl>` : ''}
+      <h2 class="r-h2">Şans etiketleri ve sıralama nasıl hesaplandı?</h2>
+      <dl class="r-codes">
+        <dt>Güvence</dt><dd>Puanın, kadronun düzeltilmiş geçmiş tabanının en az 1,5 puan üstünde. Yerleşme olasılığın yüksek.</dd>
+        <dt>Gerçekçi</dt><dd>Puanın, düzeltilmiş tabana 1,5 puan yakınlıkta (altında ya da üstünde). Yerleşebilirsin ama garanti değil.</dd>
+        <dt>Hedef</dt><dd>Puanın, düzeltilmiş tabanın 1,5 puandan fazla altında. Taban o yıl düşerse yerleşebilirsin; olasılık düşük.</dd>
+        <dt>Yeni kadro</dt><dd>Bu kadro geçmiş dönemlerde yoktu, taban puanı bilinmiyor. Kontenjanı büyüdükçe şansı artar; ilk yıl tabanları çoğu zaman beklenenden düşük gelebilir ama kesin değildir.</dd>
+        <dt>Geçmiş taban</dt><dd>Önceki dönemde bu kadroya yerleşen en düşük puan. Yanında dönem yazar (ör. 2026/1). "benzer" yazıyorsa aynı kadro geçen dönem yoktu; aynı kurumun aynı unvan ve ildeki benzer kadrosunun tabanı kullanıldı, bu yüzden daha belirsizdir.</dd>
+        <dt>Düzeltme</dt><dd>Etiketi yalnızca puan farkı belirlemez. Kontenjan büyüdükçe yerleşme puanı düşme eğiliminde olduğu için kalabalık kadrolara pay verdik; "benzer" kadrodan tahmin edilen tabanlarda temkinli davrandık. Bu yüzden tabanı biraz daha düşük, tek kişilik bir kadro "Gerçekçi", tabanı biraz daha yüksek ama kalabalık bir kadro ondan önde görünebilir.</dd>
+        <dt>Sıra</dt><dd>ÖSYM yerleştirmesi, puanının yettiği ilk tercihte durur. Bu yüzden yerleşmesi zor kadrolar üstte, en güvenliler en altta; sıra yerleşip yerleşmeyeceğini değiştirmez, hangisine yerleşeceğini belirler. Şehir öncelikli listede önce senin şehir sıran gelir.</dd>
+      </dl>
       <h2 class="r-h2">AİS'e giriş</h2>
       <ol class="r-steps"><li>ais.osym.gov.tr adresine T.C. kimlik numaran ve ÖSYM şifrenle ya da e-Devlet ile gir.</li>
         <li>Tercih işlemleri bölümünde KPSS-2026/2 tercihini aç.</li>
