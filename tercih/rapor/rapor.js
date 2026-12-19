@@ -24,8 +24,18 @@ window.MO_VERIFY={"kty":"EC","x":"rrdXzIAjR39CumS51jMYBSTAROfleanrNi46HMRzglE","
     const DOC_OF = {};
     DOCS.forEach(([k, , cs]) => cs.forEach((c) => (DOC_OF[c] = k)));
     const isEdu = (c) => /^[2345]\d{3}$/.test(c);
+    // Kılavuz "Başvurma Özel Şartları" (KPSS 2026/2): i = bilgi (elemez) · a = doğum yılı şartı · d = belge · k = kontrol et (+ doğum yılı üst sınırı)
+    const KURUM = {"6262":["i","Temizlik: kurumda öncelikle temizlik hizmetlerinde çalıştırılırsın."],"7348":["i","Destek personeli: kurumun ihtiyacına göre temizlik, taşıma, bakım, bahçe gibi işlerde çalıştırılırsın."],"7322":["i","DHMİ: atandığın yerde en az 4 yıl çalışma zorunluluğu var; bazı pozisyonlar vardiyalı."],"7324":["i","TMO: atandığın yerde en az 3 yıl çalışma zorunluluğu; geçici görev, vardiya ve fazla mesai olabilir."],"7325":["i","Gelir İdaresi: atandığın yerde fiilen 2 yıl (avukatlar 3 yıl) çalışma zorunluluğu var."],"7326":["i","Hazine ve Maliye: atandığın il sınırlarında fiilen 2 yıl çalışma zorunluluğu var."],"7364":["i","DMO: atandığın ilde (sağlık ve eş durumu dışında) en az 3 yıl çalışma zorunluluğu var."],"7374":["i","Türkşeker: atandığın yerde en az 3 yıl çalışma zorunluluğu; geçici görev, vardiya ve fazla mesai olabilir."],"7377":["i","TEİAŞ: atandığın işyerinde en az 2 yıl yer değiştirme talep edemezsin."],"7315":["a","İcra memuru: 17 Aralık 1996 ve sonrasında doğmuş olmak (30 yaşını bitirmemiş olmak) gerekir.",1997],"7328":["a","TCDD Hareket Memuru / Hat Bakım Onarım Memuru / Sürveyan: 17 Aralık 1996 ve sonrasında doğmuş olmak (30 yaşını doldurmamış olmak) gerekir.",1997],"7304":["k","Silahlı güvenlik: 21 yaşını doldurmuş olmak (25 Aralık 2005 ve sonrası doğanlar tercih edemez), silahlı özel güvenlik eğitimi ve 'silahlı özel güvenlik görevlisi olur' ibareli sağlık kurulu raporu gerekir.",0,2005],"7303":["k","Koruma ve güvenlik: özel güvenlik temel eğitimi, görevine engel sağlık sorunu olmaması ve olumlu güvenlik soruşturması gerekir."],"7302":["k","Şoför: istenen ehliyet ya da onu kapsayan üst sınıf ehliyet gerekir (ör. B istenen kadroya BE de olur)."],"7321":["k","Apron memuru: renk körlüğü, ileri işitme/görme kaybı, epilepsi, kekemelik ya da psikolojik rahatsızlık olmamalı; sağlık kurulu raporu gerekir."],"7323":["k","Köprü operatörü (DHMİ): en az 1,70 m boy, belirtilen sağlık sorunlarının olmaması ve sağlık kurulu raporu gerekir."],"7327":["k","TCDD İşletmesi: atandığın yerde 5 yıl çalışma zorunluluğu; Hareket Memuru ve mühendisler için psikoteknik ve sağlık şartı, 7/24 ve uzak istasyonlarda çalışma."],"7368":["k","TCDD Taşımacılık: atandığın yerde 5 yıl çalışma zorunluluğu; 7/24 vardiyalı çalışma, psikoteknik ve sağlık yeterliliği gerekir."],"7376":["k","TTK: ağır ve çok tehlikeli işlerde çalışmaya engel sağlık durumu olmadığını gösteren sağlık kurulu raporu gerekir."],"7337":["k","Denizcilik sörvey mühendisi: denizcilikte en az 1 yıl iş deneyimi (ya da Bakanlıkta 3 yıl hizmet ve eğitim) ve renk körlüğü / %40 üzeri engel olmadığına dair sağlık raporu gerekir."],"7347":["d","Kaloriferci: MEB onaylı ateşçilik sertifikası, ustalık/kalfalık belgesi ya da okulda ilgili dersi aldığını gösteren belge gerekir.","ates"],"7361":["d","Avukat: tercihlerin son günü itibarıyla avukatlık ruhsatnamesine sahip olmak gerekir.","avukat"],"7332":["k","Dil ve konuşma terapisti: bu bölümün lisansı ya da başka lisans üzerine bu alanda yüksek lisans/doktora gerekir."],"7333":["k","Odyolog: bu bölümün lisansı ya da başka lisans üzerine bu alanda yüksek lisans/doktora gerekir."],"7334":["k","Perfüzyonist: bu bölümün lisansı ya da başka lisans üzerine bu alanda yüksek lisans/doktora gerekir."],"7335":["k","Sağlık fizikçisi: belirtilen lisans bölümleri üzerine ilgili alanda yüksek lisans gerekir."]};
+    const kurum = (c, p) => {
+      const [t, , x, y] = KURUM[c], by = parseInt(p.by, 10) || 0;
+      if (t === 'i') return 'ok';
+      if (t === 'a') return !by ? 'unknown' : by >= x ? 'ok' : by === x - 1 ? 'unknown' : 'no';
+      if (t === 'd') return !p.docsSet ? 'unknown' : (p.docs || []).includes(x) ? 'ok' : x === 'avukat' ? 'no' : 'unknown';
+      return y && by > y ? 'no' : 'unknown';
+    };
     const one = (c, p) => {
       if (isEdu(c) || INFO.has(c)) return 'ok';
+      if (KURUM[c]) return kurum(c, p);
       if (c === '1101' || c === '1103') return !p.gender ? 'unknown' : (c === '1101') === (p.gender === 'Erkek') ? 'ok' : 'no';
       if (LIC[c]) {
         const own = p.lic || [];
@@ -42,7 +52,7 @@ window.MO_VERIFY={"kty":"EC","x":"rrdXzIAjR39CumS51jMYBSTAROfleanrNi46HMRzglE","
       for (const c of codes || []) { const v = one(c, p); if (v === 'no') return { v: 'no', u: [] }; if (v === 'unknown') u.push(c); }
       return { v: u.length ? 'unknown' : 'ok', u };
     };
-    return { verdict, DOCS, INFO };
+    return { verdict, DOCS, INFO, KURUM };
   })();
   $('#f_docs').innerHTML = OZEL.DOCS.map(([k, l]) => `<label style="display:inline-block;margin:4px 12px 4px 0"><input type="checkbox" data-doc="${k}"> ${esc(l)}</label>`).join('');
 
@@ -52,13 +62,14 @@ window.MO_VERIFY={"kty":"EC","x":"rrdXzIAjR39CumS51jMYBSTAROfleanrNi46HMRzglE","
     const g = get('Cinsiyet'); $('#f_gender').value = /kadın/i.test(g) ? 'Kadın' : /erkek/i.test(g) ? 'Erkek' : '';
     const li = get('Ehliyet'); $('#f_lic').value = /yok/i.test(li) ? 'Yok' : /belirtilmedi/i.test(li) ? '' : li;
     const y = get('YDS'); $('#f_yds').value = /\d/.test(y) ? y : '';
+    const by = get('Doğum yılı').match(/(19|20)\d\d/); $('#f_by').value = by ? by[0] : '';
     const dl = get('Belgeler'); const answered = !!dl && !/belirtilmedi/i.test(dl);
     $('#f_docsSet').value = answered ? '1' : '';
     document.querySelectorAll('[data-doc]').forEach((cb) => { const l = OZEL.DOCS.find(([k]) => k === cb.dataset.doc)[1]; cb.checked = answered && dl.toLocaleLowerCase('tr').includes(l.toLocaleLowerCase('tr')); });
   };
   // WhatsApp'tan kopyalanan metin "[14:14, 18.12.2026] +90 5xx: ..." ön ekleri taşır; satır başlarından temizlenir
   const cleanMsg = (t) => t.replace(/\r/g, '').split('\n').map((x) => x.replace(/^\s*\[[^\]]{4,30}\]\s*[^:]{1,40}:\s*/, '').replace(/^[\s*•\-_]+/, '').replace(/[*_]+/g, '')).join('\n');
-  const KEYS = { 'Ad': 'Ad(?:ı|ın)?(?:\\s*soyad(?:ı)?)?', 'Sipariş kodu': 'Sipari[şs]\\s*kodu', 'Öğrenim': '[ÖO][ğg]renim(?:\\s*d[üu]zeyi)?', 'Bölüm': 'B[öo]l[üu]m(?:[üu]n)?', 'Puan': 'Puan(?:ı|ın)?', 'Şehirler': '[ŞS]ehir(?:ler)?', 'Öncelik': '[ÖO]ncelik', 'Cinsiyet': 'Cinsiyet', 'Ehliyet': 'Ehliyet', 'YDS': 'YDS', 'Belgeler': 'Belge(?:ler)?', 'Ek puan P94': 'Ek\\s*puan\\s*\\(?\\s*P\\s?94\\s*\\)?', 'Ek puan P93': 'Ek\\s*puan\\s*\\(?\\s*P\\s?93\\s*\\)?', 'Lise alanı': 'Lise\\s*alan(?:ı)?', 'Ön lisans bölümü': '[ÖO]n\\s*lisans\\s*b[öo]l[üu]m(?:[üu])?' };
+  const KEYS = { 'Ad': 'Ad(?:ı|ın)?(?:\\s*soyad(?:ı)?)?', 'Sipariş kodu': 'Sipari[şs]\\s*kodu', 'Öğrenim': '[ÖO][ğg]renim(?:\\s*d[üu]zeyi)?', 'Bölüm': 'B[öo]l[üu]m(?:[üu]n)?', 'Puan': 'Puan(?:ı|ın)?', 'Şehirler': '[ŞS]ehir(?:ler)?', 'Öncelik': '[ÖO]ncelik', 'Cinsiyet': 'Cinsiyet', 'Ehliyet': 'Ehliyet', 'YDS': 'YDS', 'Doğum yılı': 'Do[ğg]um\\s*y[ıi]l[ıi]?', 'Belgeler': 'Belge(?:ler)?', 'Ek puan P94': 'Ek\\s*puan\\s*\\(?\\s*P\\s?94\\s*\\)?', 'Ek puan P93': 'Ek\\s*puan\\s*\\(?\\s*P\\s?93\\s*\\)?', 'Lise alanı': 'Lise\\s*alan(?:ı)?', 'Ön lisans bölümü': '[ÖO]n\\s*lisans\\s*b[öo]l[üu]m(?:[üu])?' };
   const normEdu = (v) => { const x = v.toLocaleLowerCase('tr'); return /yüksek/.test(x) ? 'Yüksek lisans' : /ön\s*lisans|önlisans|meslek yüksek/.test(x) ? 'Ön lisans' : /lisans|fakülte|üniversite/.test(x) ? 'Lisans' : /orta|lise/.test(x) ? 'Ortaöğretim' : ''; };
   const normPrio = (v) => { const x = v.toLocaleLowerCase('tr'); return /yerleş/.test(x) ? 'yerles' : /istediğim|şehir/.test(x) ? 'yer' : /denge/.test(x) ? 'denge' : ''; };
   const markMissing = () => {
@@ -237,7 +248,7 @@ window.MO_VERIFY={"kty":"EC","x":"rrdXzIAjR39CumS51jMYBSTAROfleanrNi46HMRzglE","
       name: $('#f_name').value.trim() || 'Aday', code: $('#f_code').value.trim(), edu: $('#f_edu').value, program: $('#f_prog').value.trim(),
       score: $('#f_score').value.trim(), plan: $('#f_plan').value, prio: $('#f_prio').value,
       cities: $('#f_cities').value.split(',').map(low).filter(Boolean),
-      gender: $('#f_gender').value, yds: $('#f_yds').value.trim(),
+      gender: $('#f_gender').value, yds: $('#f_yds').value.trim(), by: $('#f_by').value.trim(),
       noLic: /^yok$/i.test($('#f_lic').value.trim()), lic: /^yok$/i.test($('#f_lic').value.trim()) ? [] : $('#f_lic').value.toUpperCase().split(/[\s,]+/).filter(Boolean),
       docsSet: $('#f_docsSet').value === '1', docs: [...document.querySelectorAll('[data-doc]:checked')].map((x) => x.dataset.doc),
       skipKurum: $('#f_skipKurum').checked,
@@ -270,7 +281,7 @@ window.MO_VERIFY={"kty":"EC","x":"rrdXzIAjR39CumS51jMYBSTAROfleanrNi46HMRzglE","
       return `<tr>
         <td class="n">${S.ranked ? i + 1 : ''}</td>
         <td class="code"><button type="button" class="cp" data-cp="${esc(r.code)}" title="Kodu kopyala">${esc(r.code)}</button></td>
-        <td><b>${esc(r.title)}</b>${r._type ? ` <span class="sp">KPSS ${esc(r._type)} ile</span>` : ''}<br><span class="sub">${esc(r.institutions?.name || '')}</span>${r.special.length ? `<br><span class="sp">Kontrol et: ${r.special.map(esc).join(', ')}</span>` : ''}</td>
+        <td><b>${esc(r.title)}</b>${r._type ? ` <span class="sp">KPSS ${esc(r._type)} ile</span>` : ''}<br><span class="sub">${esc(r.institutions?.name || '')}</span>${r.special.length ? `<br><span class="sp">Kontrol et: ${r.special.map(esc).join(', ')}</span>` : ''}${(r.qualification_codes || []).filter((c) => OZEL.KURUM[c]?.[0] === 'i').map((c) => `<br><span class="sub">ℹ ${esc(OZEL.KURUM[c][1])}</span>`).join('')}</td>
         <td>${esc(r.city)}${r.outside ? '<br><span class="sp">şehir dışı güvence</span>' : ''}</td>
         <td class="c">${r.quota ?? ''}</td>
         <td class="c">${fmt(r.base)}${r.term && r.base != null ? `<br><span class="sub">${esc(r.term)}</span>` : ''}</td>
@@ -304,7 +315,7 @@ window.MO_VERIFY={"kty":"EC","x":"rrdXzIAjR39CumS51jMYBSTAROfleanrNi46HMRzglE","
         <tbody>${rows || '<tr><td colspan="8">Uygun kadro bulunamadı.</td></tr>'}</tbody>
       </table>
       ${specials.length ? `<h2 class="r-h2">Özel şart kodları</h2><p class="r-small">Cinsiyet, ehliyet, YDS ve belge şartlarını senin bilgilerine göre zaten kontrol ettik. Aşağıdaki şartları kılavuzdan oku; sağlamıyorsan o kadroyu AİS'e girme, yerleşirsen ataman yapılmaz.</p>
-        <dl class="r-codes">${specials.map((c) => `<dt>${esc(c)}</dt><dd>${esc(D.dict[c] || 'Açıklama için ÖSYM kılavuzuna bak.')}</dd>`).join('')}</dl>` : ''}
+        <dl class="r-codes">${specials.map((c) => `<dt>${esc(c)}</dt><dd>${esc(OZEL.KURUM[c]?.[1] || D.dict[c] || 'Açıklama için ÖSYM kılavuzuna bak.')}</dd>`).join('')}</dl>` : ''}
       <h2 class="r-h2">AİS'e giriş</h2>
       <ol class="r-steps"><li>ais.osym.gov.tr adresine T.C. kimlik numaran ve ÖSYM şifrenle ya da e-Devlet ile gir.</li>
         <li>Tercih işlemleri bölümünde KPSS-2026/2 tercihini aç.</li>
@@ -340,7 +351,7 @@ window.MO_VERIFY={"kty":"EC","x":"rrdXzIAjR39CumS51jMYBSTAROfleanrNi46HMRzglE","
   // Müşteri sayfası (/tercih/rapor/): linkteki imzayı herkese açık anahtarla doğrular, raporu müşterinin cihazında oluşturur.
   const B64 = { enc: (u8) => btoa(String.fromCharCode(...u8)).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, ''), dec: (s) => Uint8Array.from(atob(s.replace(/-/g, '+').replace(/_/g, '/')), (c) => c.charCodeAt(0)) };
   const ALG = { name: 'ECDSA', namedCurve: 'P-256' }, SIG = { name: 'ECDSA', hash: 'SHA-256' };
-  const FIELDS = { n: 'f_name', c: 'f_code', e: 'f_edu', p: 'f_prog', s: 'f_score', pl: 'f_plan', ci: 'f_cities', pr: 'f_prio', g: 'f_gender', l: 'f_lic', y: 'f_yds', ds: 'f_docsSet', x4: 'f_x94', x4p: 'f_x94prog', x3: 'f_x93', x3p: 'f_x93prog' };
+  const FIELDS = { n: 'f_name', c: 'f_code', e: 'f_edu', p: 'f_prog', s: 'f_score', pl: 'f_plan', ci: 'f_cities', pr: 'f_prio', g: 'f_gender', l: 'f_lic', y: 'f_yds', ds: 'f_docsSet', by: 'f_by', x4: 'f_x94', x4p: 'f_x94prog', x3: 'f_x93', x3p: 'f_x93prog' };
   const pack = () => {
     const o = {};
     for (const [k, id] of Object.entries(FIELDS)) { const v = $('#' + id).value.trim(); if (v) o[k] = v; }

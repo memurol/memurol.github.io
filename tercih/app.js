@@ -15,7 +15,7 @@
 
   // ------------------------------------------------------------------ durum
   const KEY = 'mo_tercih_v1';
-  const st = Object.assign({ step: 0, edu: '', program: '', score: '', cities: [], priority: '', name: '', plan: 'premium', code: '', gender: '', lic: [], noLic: false, yds: '', docs: [], docsSet: false, x94: '', x94prog: '', x93: '', x93prog: '' }, JSON.parse(localStorage.getItem(KEY) || '{}'));
+  const st = Object.assign({ step: 0, edu: '', program: '', score: '', cities: [], priority: '', name: '', plan: 'premium', code: '', gender: '', lic: [], noLic: false, yds: '', docs: [], docsSet: false, by: '', x94: '', x94prog: '', x93: '', x93prog: '' }, JSON.parse(localStorage.getItem(KEY) || '{}'));
   if (!st.code) st.code = 'MO-' + Math.random().toString(36).slice(2, 6).toUpperCase();
   const save = () => localStorage.setItem(KEY, JSON.stringify(st));
 
@@ -58,8 +58,18 @@
     const DOC_OF = {};
     DOCS.forEach(([k, , cs]) => cs.forEach((c) => (DOC_OF[c] = k)));
     const isEdu = (c) => /^[2345]\d{3}$/.test(c);
+    // Kılavuz "Başvurma Özel Şartları" (KPSS 2026/2): i = bilgi (elemez) · a = doğum yılı şartı · d = belge · k = kontrol et (+ doğum yılı üst sınırı)
+    const KURUM = {"6262":["i","Temizlik: kurumda öncelikle temizlik hizmetlerinde çalıştırılırsın."],"7348":["i","Destek personeli: kurumun ihtiyacına göre temizlik, taşıma, bakım, bahçe gibi işlerde çalıştırılırsın."],"7322":["i","DHMİ: atandığın yerde en az 4 yıl çalışma zorunluluğu var; bazı pozisyonlar vardiyalı."],"7324":["i","TMO: atandığın yerde en az 3 yıl çalışma zorunluluğu; geçici görev, vardiya ve fazla mesai olabilir."],"7325":["i","Gelir İdaresi: atandığın yerde fiilen 2 yıl (avukatlar 3 yıl) çalışma zorunluluğu var."],"7326":["i","Hazine ve Maliye: atandığın il sınırlarında fiilen 2 yıl çalışma zorunluluğu var."],"7364":["i","DMO: atandığın ilde (sağlık ve eş durumu dışında) en az 3 yıl çalışma zorunluluğu var."],"7374":["i","Türkşeker: atandığın yerde en az 3 yıl çalışma zorunluluğu; geçici görev, vardiya ve fazla mesai olabilir."],"7377":["i","TEİAŞ: atandığın işyerinde en az 2 yıl yer değiştirme talep edemezsin."],"7315":["a","İcra memuru: 17 Aralık 1996 ve sonrasında doğmuş olmak (30 yaşını bitirmemiş olmak) gerekir.",1997],"7328":["a","TCDD Hareket Memuru / Hat Bakım Onarım Memuru / Sürveyan: 17 Aralık 1996 ve sonrasında doğmuş olmak (30 yaşını doldurmamış olmak) gerekir.",1997],"7304":["k","Silahlı güvenlik: 21 yaşını doldurmuş olmak (25 Aralık 2005 ve sonrası doğanlar tercih edemez), silahlı özel güvenlik eğitimi ve 'silahlı özel güvenlik görevlisi olur' ibareli sağlık kurulu raporu gerekir.",0,2005],"7303":["k","Koruma ve güvenlik: özel güvenlik temel eğitimi, görevine engel sağlık sorunu olmaması ve olumlu güvenlik soruşturması gerekir."],"7302":["k","Şoför: istenen ehliyet ya da onu kapsayan üst sınıf ehliyet gerekir (ör. B istenen kadroya BE de olur)."],"7321":["k","Apron memuru: renk körlüğü, ileri işitme/görme kaybı, epilepsi, kekemelik ya da psikolojik rahatsızlık olmamalı; sağlık kurulu raporu gerekir."],"7323":["k","Köprü operatörü (DHMİ): en az 1,70 m boy, belirtilen sağlık sorunlarının olmaması ve sağlık kurulu raporu gerekir."],"7327":["k","TCDD İşletmesi: atandığın yerde 5 yıl çalışma zorunluluğu; Hareket Memuru ve mühendisler için psikoteknik ve sağlık şartı, 7/24 ve uzak istasyonlarda çalışma."],"7368":["k","TCDD Taşımacılık: atandığın yerde 5 yıl çalışma zorunluluğu; 7/24 vardiyalı çalışma, psikoteknik ve sağlık yeterliliği gerekir."],"7376":["k","TTK: ağır ve çok tehlikeli işlerde çalışmaya engel sağlık durumu olmadığını gösteren sağlık kurulu raporu gerekir."],"7337":["k","Denizcilik sörvey mühendisi: denizcilikte en az 1 yıl iş deneyimi (ya da Bakanlıkta 3 yıl hizmet ve eğitim) ve renk körlüğü / %40 üzeri engel olmadığına dair sağlık raporu gerekir."],"7347":["d","Kaloriferci: MEB onaylı ateşçilik sertifikası, ustalık/kalfalık belgesi ya da okulda ilgili dersi aldığını gösteren belge gerekir.","ates"],"7361":["d","Avukat: tercihlerin son günü itibarıyla avukatlık ruhsatnamesine sahip olmak gerekir.","avukat"],"7332":["k","Dil ve konuşma terapisti: bu bölümün lisansı ya da başka lisans üzerine bu alanda yüksek lisans/doktora gerekir."],"7333":["k","Odyolog: bu bölümün lisansı ya da başka lisans üzerine bu alanda yüksek lisans/doktora gerekir."],"7334":["k","Perfüzyonist: bu bölümün lisansı ya da başka lisans üzerine bu alanda yüksek lisans/doktora gerekir."],"7335":["k","Sağlık fizikçisi: belirtilen lisans bölümleri üzerine ilgili alanda yüksek lisans gerekir."]};
+    const kurum = (c, p) => {
+      const [t, , x, y] = KURUM[c], by = parseInt(p.by, 10) || 0;
+      if (t === 'i') return 'ok';
+      if (t === 'a') return !by ? 'unknown' : by >= x ? 'ok' : by === x - 1 ? 'unknown' : 'no';
+      if (t === 'd') return !p.docsSet ? 'unknown' : (p.docs || []).includes(x) ? 'ok' : x === 'avukat' ? 'no' : 'unknown';
+      return y && by > y ? 'no' : 'unknown';
+    };
     const one = (c, p) => {
       if (isEdu(c) || INFO.has(c)) return 'ok';
+      if (KURUM[c]) return kurum(c, p);
       if (c === '1101' || c === '1103') return !p.gender ? 'unknown' : (c === '1101') === (p.gender === 'Erkek') ? 'ok' : 'no';
       if (LIC[c]) {
         const own = p.lic || [];
@@ -76,7 +86,7 @@
       for (const c of codes || []) { const v = one(c, p); if (v === 'no') return { v: 'no', u: [] }; if (v === 'unknown') u.push(c); }
       return { v: u.length ? 'unknown' : 'ok', u };
     };
-    return { verdict, DOCS, INFO };
+    return { verdict, DOCS, INFO, KURUM };
   })();
 
   // ------------------------------------------------------------------ sihirbaz
@@ -124,6 +134,7 @@
         const chip = (g, v, on, label = v) => `<button type="button" class="t-chip" data-g="${g}" data-v="${esc(v)}" aria-pressed="${on}">${esc(label)}</button>`;
         return `<p class="t-label">Cinsiyet</p><div class="t-chips">${['Kadın', 'Erkek'].map((v) => chip('gender', v, st.gender === v)).join('')}</div>
         <p class="t-label">Sürücü belgen</p><div class="t-chips">${['B', 'C', 'D'].map((v) => chip('lic', v, st.lic.includes(v), `${v} sınıfı`)).join('')}${chip('lic', 'yok', st.noLic, 'Yok')}</div>
+        <label class="t-label" for="by">Doğum yılın</label><input class="t-field" id="by" inputmode="numeric" maxlength="4" placeholder="ör. 1998 · bazı kadrolarda yaş sınırı var" value="${esc(st.by)}">
         <label class="t-label" for="yds">YDS / YÖKDİL İngilizce puanın</label><input class="t-field" id="yds" inputmode="decimal" placeholder="Yoksa boş bırak" value="${esc(st.yds)}">
         <p class="t-label">Sende olan belgeler <small class="t-hint">(işaretlemediklerin yok sayılır)</small></p><div class="t-chips">${OZEL.DOCS.map(([k, l]) => chip('docs', k, st.docs.includes(k), l)).join('')}</div>`;
       },
@@ -140,8 +151,9 @@
           });
         }));
         const y = $('#yds', el); y.oninput = () => { st.yds = y.value.trim(); save(); };
+        const b = $('#by', el); b.oninput = () => { st.by = b.value.replace(/\D/g, '').slice(0, 4); save(); };
       },
-      ok: () => { st.docsSet = true; save(); return true; },
+      ok: () => { if (st.by && !(+st.by >= 1955 && +st.by <= 2010)) return 'Doğum yılını 4 haneli yaz (ör. 1998) ya da boş bırak.'; st.docsSet = true; save(); return true; },
     },
     {
       q: 'Senin için hangisi daha önemli?', hint: 'Listeni buna göre sıralarız.',
@@ -168,7 +180,7 @@
   const UPDATE = /guncelle/i.test(location.search + location.hash);
   // Düzeltme modu: tüm sorular önceki cevaplarla dolu gelir, yanlış olan değiştirilir, tüm bilgiler tek mesajda gider
   const UPD = steps.map((_, i) => i);
-  const ozelLines = () => [`Cinsiyet: ${st.gender || 'Belirtilmedi'}`, `Ehliyet: ${st.noLic ? 'Yok' : st.lic.length ? st.lic.join(', ') : 'Belirtilmedi'}`, `YDS: ${st.yds || 'Belirtilmedi'}`,
+  const ozelLines = () => [`Cinsiyet: ${st.gender || 'Belirtilmedi'}`, `Ehliyet: ${st.noLic ? 'Yok' : st.lic.length ? st.lic.join(', ') : 'Belirtilmedi'}`, `YDS: ${st.yds || 'Belirtilmedi'}`, `Doğum yılı: ${st.by || 'Belirtilmedi'}`,
     `Belgeler: ${!st.docsSet ? 'Belirtilmedi' : st.docs.length ? OZEL.DOCS.filter(([k]) => st.docs.includes(k)).map(([, l]) => l).join(', ') : 'Yok'}`];
   function sendUpdate() {
     st.docsSet = true; save();
