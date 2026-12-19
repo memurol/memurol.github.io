@@ -1,4 +1,202 @@
 window.MO_VERIFY={"kty":"EC","x":"rrdXzIAjR39CumS51jMYBSTAROfleanrNi46HMRzglE","y":"QFnf9snoD24yjYawL8aA86GnGdpDAMJTrJzeaZvBUSk","crv":"P-256"};
+/* Otomatik üretildi: MemurOl/src/lib/tercihMotoru.ts (elle düzenleme; kaynağı değiştirip scripts/motor-build.js çalıştır) */
+(function () {
+  var exports = {}; var module = { exports: exports };
+"use strict";
+/**
+ * MemurOl tercih motoru: mobil uygulama, web sitesi ve rapor aracı AYNI kodu kullanır.
+ * Bu dosya tek kaynaktır; web için `node scripts/motor-build.js` ile memurol.github.io/tercih/motor.js üretilir.
+ * Dışarıdan hiçbir şey içe aktarmaz (web'e olduğu gibi derlenir).
+ *
+ * Yerleştirme kuralı (ÖSYM): adaylar puan üstünlüğüne göre, tercih sıralarına bakılarak yerleştirilir.
+ * Yüksek puanlı aday önce yerleşir; aday, puanının yettiği İLK tercihine yerleşir. Bu yüzden:
+ *  - Sıra, yerleşip yerleşmemeyi değiştirmez; hangi kadroya yerleşileceğini belirler → liste adayın gerçek tercih sırası olmalı.
+ *  - 30 hak sınırlı olduğu için asıl iş, açıkta kalma olasılığını en aza indiren kadro KARMASINI seçmektir.
+ *
+ * Her kadro için yerleşme olasılığı (p) tahmin edilir:
+ *  - Beklenen taban (mu): aynı kadronun geçmiş tabanı; yoksa aynı kurumun benzer kadrosu ("benzer");
+ *    o da yoksa aynı puan türü ve unvandaki kadroların ortanca tabanı ("tahmin"); o da yoksa puan türünün ortancası.
+ *  - Kontenjan: kalabalık kadrolarda son yerleşenin puanı düşme eğilimindedir → mu aşağı çekilir.
+ *  - Belirsizlik (sigma): aynı kadro 1,6 · benzer kadro 2,4 · unvan tahmini 3,0 · puan türü tahmini 4,5 puan.
+ *  - p = lojistik(1,7 · (puan − mu) / sigma)  (normal dağılıma yakın)
+ * Bantlar: Güvence p ≥ %80 · Gerçekçi %45–80 · Hedef %12–45 · Uzak < %12
+ */
+Object.defineProperty(exports, "__esModule", { value: true });
+exports.buildPortfolio = exports.placementProbability = exports.estimate = exports.bandOf = exports.buildStats = exports.SOURCE_LABEL = exports.BAND_LABEL = void 0;
+exports.BAND_LABEL = { guvence: 'Güvence', gercekci: 'Gerçekçi', hedef: 'Hedef', uzak: 'Uzak' };
+exports.SOURCE_LABEL = { ayni: 'aynı kadro', benzer: 'benzer kadro', tahmin: 'unvan tahmini', yok: 'veri yok' };
+const normTitle = (t) => String(t || '').toLocaleLowerCase('tr').replace(/\s+/g, ' ').trim();
+const median = (a) => {
+    const s = [...a].sort((x, y) => x - y);
+    const m = Math.floor(s.length / 2);
+    return s.length % 2 ? s[m] : (s[m - 1] + s[m]) / 2;
+};
+/** Yeni (geçmişi olmayan) kadrolar için unvan ve puan türü ortancaları; dönemin bütün kadrolarından bir kez hesaplanır */
+const buildStats = (all) => {
+    var _a, _b;
+    const byTitle = {};
+    const byType = {};
+    for (const k of all) {
+        if (k.base == null)
+            continue;
+        (byTitle[_a = k.scoreType + '|' + normTitle(k.title)] || (byTitle[_a] = [])).push(k.base);
+        (byType[_b = k.scoreType] || (byType[_b] = [])).push(k.base);
+    }
+    const title = {};
+    const type = {};
+    for (const [key, v] of Object.entries(byTitle))
+        if (v.length >= 3)
+            title[key] = median(v);
+    for (const [key, v] of Object.entries(byType))
+        if (v.length >= 5)
+            type[key] = median(v);
+    return { title, type };
+};
+exports.buildStats = buildStats;
+const quotaShift = (q, strong) => Math.min(strong ? 2 : 1, (strong ? 0.6 : 0.25) * Math.log(Math.max(1, q || 1)));
+const bandOf = (p) => (p >= 0.8 ? 'guvence' : p >= 0.45 ? 'gercekci' : p >= 0.12 ? 'hedef' : 'uzak');
+exports.bandOf = bandOf;
+const estimate = (k, meDefault, stats) => {
+    var _a;
+    const me = (_a = k.me) !== null && _a !== void 0 ? _a : meDefault;
+    let mu = null;
+    let sigma = 4.5;
+    let source = 'yok';
+    if (k.base != null) {
+        const benzer = /benzer/.test(k.term || '');
+        source = benzer ? 'benzer' : 'ayni';
+        sigma = benzer ? 2.4 : 1.6;
+        mu = k.base - quotaShift(k.quota, benzer);
+    }
+    else if (stats) {
+        const t = stats.title[k.scoreType + '|' + normTitle(k.title)];
+        const ty = stats.type[k.scoreType];
+        if (t != null) {
+            source = 'tahmin';
+            sigma = 3.0;
+            mu = t - quotaShift(k.quota, true);
+        }
+        else if (ty != null) {
+            source = 'tahmin';
+            sigma = 4.5;
+            mu = ty - quotaShift(k.quota, true);
+        }
+    }
+    if (!me || mu == null) {
+        const p = !me ? 0 : 0.3;
+        return { p, z: !me ? -99 : -0.5, mu, sigma, source, band: !me ? 'uzak' : 'hedef' };
+    }
+    const z = (me - mu) / sigma;
+    const p = 1 / (1 + Math.exp(-1.7 * z));
+    return { p, z, mu, sigma, source, band: (0, exports.bandOf)(p) };
+};
+exports.estimate = estimate;
+/**
+ * Listeden en az birine yerleşme olasılığı (yaklaşık). Kadroların tabanları birlikte hareket eder (aynı dönem, aynı aday havuzu,
+ * çoğu aynı unvan) → bağımsız saymak aşırı iyimser olur. Ortak hareket katsayısı rho = 0,5 ile etkin bağımsız tercih sayısı
+ * n / (1 + (n − 1)·rho) kadar kabul edilir; en güvenli tek tercihin olasılığının altına inmez.
+ */
+const placementProbability = (ps, rho = 0.5) => {
+    if (!ps.length)
+        return 0;
+    const n = ps.length;
+    const k = 1 / (1 + (n - 1) * rho);
+    const none = ps.reduce((acc, p) => acc * Math.pow(1 - Math.min(p, 0.999), k), 1);
+    return Math.max(1 - none, Math.max(...ps));
+};
+exports.placementProbability = placementProbability;
+/**
+ * 30 tercihlik liste kurar (uzman tercih danışmanı mantığı):
+ *  - Üst sıralar: puanına yakın iddialı kadrolar (Hedef) — tutarsa daha iyi kadro.
+ *  - Orta: Gerçekçi kadrolar.
+ *  - Garanti: Güvence kadroları; en güvenli olanlar en altta (açıkta kalmamak için çapa).
+ * Güvence yetmiyorsa: yerleşme olasılığını en çok artıran kadrolar seçilir ve risk açıkça bildirilir.
+ * Öncelik: yerles = şehir ikinci planda (gerekirse şehir dışı eklenir) · denge = karma · yer = yalnız seçilen şehirler, şehir sırasıyla.
+ */
+const buildPortfolio = (pool, me, view, opts) => {
+    var _a, _b, _c, _d;
+    const max = (_a = opts.max) !== null && _a !== void 0 ? _a : 30;
+    const prio = (_b = opts.prio) !== null && _b !== void 0 ? _b : 'denge';
+    const cities = ((_c = opts.cities) !== null && _c !== void 0 ? _c : []).map((c) => c.toLocaleLowerCase('tr'));
+    const wantAll = cities.length === 0;
+    const inCity = (t) => wantAll || cities.includes(view(t).city.toLocaleLowerCase('tr'));
+    const cityRank = (t) => { const i = cities.indexOf(view(t).city.toLocaleLowerCase('tr')); return i < 0 ? 99 : i; };
+    const all = pool.map((item) => ({ item, est: (0, exports.estimate)(view(item), me, opts.stats), outside: !inCity(item) }));
+    const byP = (a, b) => b.est.z - a.est.z;
+    const local = all.filter((x) => !x.outside);
+    const outside = all.filter((x) => x.outside).sort(byP);
+    // Katman hedefleri (yeterli aday varsa): üst / orta / garanti
+    const plan = prio === 'yerles' ? { ust: 4, orta: 10, minSafe: 8 } : prio === 'yer' ? { ust: 7, orta: 11, minSafe: 4 } : { ust: 7, orta: 11, minSafe: 5 };
+    const pick = [];
+    const has = (x) => pick.includes(x);
+    const take = (arr, n) => { for (const x of arr) {
+        if (pick.length >= max || n <= 0)
+            break;
+        if (!has(x)) {
+            pick.push(x);
+            n--;
+        }
+    } };
+    const band = (arr, b) => arr.filter((x) => x.est.band === b);
+    const build = (src) => {
+        const safe = band(src, 'guvence').sort(byP);
+        const safeAnchors = safe.slice(0, 3); // en güvenli 3: listenin en altı
+        // Garanti katmanında, çapalardan sonra puanına en yakın (daha iyi, ama hâlâ güvenli) güvenceler tercih edilir
+        const safeNear = safe.slice(3).sort((a, b) => a.est.z - b.est.z);
+        const safeQuota = Math.max(plan.minSafe, max - plan.ust - plan.orta);
+        take(band(src, 'hedef').sort(byP), plan.ust);
+        take(band(src, 'gercekci').sort(byP), plan.orta);
+        take(safeAnchors, 3);
+        take(safeNear, safeQuota - 3);
+        // Boş hak kalmasın: en yüksek olasılıklı kalanlarla tamamla
+        take([...src].sort(byP), max - pick.length);
+    };
+    build(local);
+    const warnings = [];
+    // Şehir seçmiş ama önceliği yerleşmek/dengeli olan adaya şehir dışından güvence (ve yerleşmek ise kalan haklar)
+    if (!wantAll && prio !== 'yer') {
+        const need = plan.minSafe - pick.filter((x) => x.est.band === 'guvence').length;
+        const extra = band(outside, 'guvence').slice(0, Math.max(0, need));
+        if (extra.length) {
+            // yer açmak için en düşük olasılıklı seçimler çıkarılır
+            while (pick.length + extra.length > max) {
+                pick.sort(byP);
+                pick.pop();
+            }
+            pick.push(...extra);
+            warnings.push('OUTSIDE_ADDED');
+        }
+        if (pick.length < max) {
+            const before = pick.length;
+            take(outside, max - pick.length);
+            if (pick.length > before && !warnings.includes('OUTSIDE_ADDED'))
+                warnings.push('OUTSIDE_ADDED');
+        }
+    }
+    // Sıralama: bir kadroya yerleşmek, puanının yettiği ilk tercihte durur → zor olan üstte, en güvenli en altta.
+    // Şehir öncelikli: önce adayın şehir sırası, şehir içinde zordan kolaya.
+    pick.sort(prio === 'yer' && !wantAll ? (a, b) => cityRank(a.item) - cityRank(b.item) || a.est.z - b.est.z : (a, b) => a.est.z - b.est.z);
+    const sectionOf = (b) => (b === 'guvence' ? 'garanti' : b === 'gercekci' ? 'orta' : 'ust');
+    const list = pick.map((x) => ({ ...x, section: sectionOf(x.est.band) }));
+    // Yedek: listeye girmeyen en yüksek olasılıklı kadrolar (şehir öncelikliyse yalnız seçilen şehirler)
+    const rest = (prio === 'yer' && !wantAll ? local : all).filter((x) => !pick.includes(x)).sort(byP);
+    const reserve = rest.slice(0, (_d = opts.reserve) !== null && _d !== void 0 ? _d : 5).map((x) => ({ ...x, section: sectionOf(x.est.band) }));
+    const placeProb = (0, exports.placementProbability)(list.map((x) => x.est.p));
+    const counts = { guvence: 0, gercekci: 0, hedef: 0, uzak: 0 };
+    list.forEach((x) => counts[x.est.band]++);
+    if (counts.guvence < 3)
+        warnings.push('NO_SAFE_ANCHOR');
+    if (placeProb < 0.5)
+        warnings.push('HIGH_UNPLACED_RISK');
+    if (list.length < Math.min(10, max))
+        warnings.push('FEW_CANDIDATES');
+    return { list, reserve, placeProb, counts, warnings };
+};
+exports.buildPortfolio = buildPortfolio;
+
+  window.MO_MOTOR = module.exports;
+})();
+
 /* MemurOl rapor hazırlama aracı: sipariş mesajından kişiye özel tercih raporu (PDF) üretir.
  * Atama mantığı uygulamadaki src/lib/atama.ts ile aynıdır: bölüm uyumu (nitelik kodu), şans (geçmiş taban ±1,5), akıllı sıralama.
  * Müşteri verisi hiçbir yere gönderilmez; Supabase'ten yalnızca herkese açık kadro verisi okunur. */
@@ -133,7 +331,7 @@ window.MO_VERIFY={"kty":"EC","x":"rrdXzIAjR39CumS51jMYBSTAROfleanrNi46HMRzglE","
     const rows = [];
     for (let from = 0; ; from += 1000) {
       const page = await sb(`atama_positions?select=code,title,city,quota,qualification_codes,institutions(name)&period_id=eq.${encodeURIComponent(per.id)}&score_type=eq.${type}&order=code&offset=${from}&limit=1000`);
-      rows.push(...page);
+      rows.push(...page.map((r) => ({ ...r, _st: type })));
       if (page.length < 1000) break;
     }
     const quals = [...new Set(rows.flatMap((r) => r.qualification_codes || []))];
@@ -209,7 +407,11 @@ window.MO_VERIFY={"kty":"EC","x":"rrdXzIAjR39CumS51jMYBSTAROfleanrNi46HMRzglE","
     });
   };
   const tierOf = (me, b) => (b == null ? 'veri' : me - b >= 1.5 ? 'guvence' : me - b >= -1.5 ? 'gercekci' : 'hedef');
-  const TIER = { hedef: ['Hedef', 'danger'], gercekci: ['Gerçekçi', 'check'], guvence: ['Güvence', 'ok'], veri: ['Yeni kadro', ''] };
+  const TIER = { uzak: ['Uzak', 'danger'], hedef: ['Hedef', 'danger'], gercekci: ['Gerçekçi', 'check'], guvence: ['Güvence', 'ok'], veri: ['Yeni kadro', ''] };
+  const pct = (p) => (p == null ? '' : p < 0.01 ? '%1\'den az' : p > 0.99 ? '%99+' : '%' + Math.round(p * 100));
+  const SECTION = { ust: 'Üst sıralar · iddialı tercihler (tutarsa daha iyi kadro)', orta: 'Orta · gerçekçi tercihler', garanti: 'Garanti · güvence tercihleri (açıkta kalmamak için)' };
+  const baseCell = (r) => (r.base != null ? `${fmt(r.base)}${r.term ? `<br><span class="sub">${esc(r.term)}</span>` : ''}` : r.est?.mu != null ? `≈${fmt(r.est.mu)}<br><span class="sub">unvan tahmini</span>` : '—');
+  const chanceCell = (r) => { const [lab, tone] = TIER[r.tier] || TIER.veri; return `<span class="t-tag ${tone}">${lab}</span>${r.est ? `<br><span class="sub">${pct(r.est.p)}</span>` : ''}`; };
 
   let removed = new Set(), last = null;
 
@@ -228,66 +430,25 @@ window.MO_VERIFY={"kty":"EC","x":"rrdXzIAjR39CumS51jMYBSTAROfleanrNi46HMRzglE","
       .filter(({ o }) => o.v !== 'no' && !(f.skipKurum && o.v === 'unknown'))
       // special: adayın kendisinin kontrol etmesi gereken şartlar (profilden çözülenler ve bilgi kodları gösterilmez)
       .map(({ r, o }) => ({ ...r, base: D.base[r.code] ?? null, term: D.term[r.code] || '', tier: tierOf(r._me ?? me, D.base[r.code] ?? null), special: o.u }));
-    // Yerleşme olasılığı göstergesi (büyük = daha ulaşılabilir): puan farkı + kontenjan + verinin güvenilirliği.
-    // Aynı kadronun geçmiş tabanı en güvenilir veridir; "benzer" kadrodan tahmin daha belirsizdir; yeni kadronun verisi yoktur.
-    // Kontenjan büyüdükçe yerleşme puanı düşme eğilimindedir (tahmin ve yeni kadroda daha etkili).
-    const qb = (r) => Math.min(2.5, 0.8 * Math.log(Math.max(1, r.quota || 1)));
-    const eff = (r) => {
-      const m = r._me ?? me;
-      if (r.base == null) return -1 + qb(r);
-      const gap = m - r.base;
-      return /benzer/.test(r.term) ? gap - 0.5 + qb(r) * 0.8 : gap + qb(r) * 0.3;
-    };
-    // Etiket de aynı göstergeden: sıradaki yer ile "Güvence / Gerçekçi / Hedef" her zaman tutarlı
-    for (const r of all) { r.eff = eff(r); r.tier = r.base == null ? 'veri' : r.eff >= 1.5 ? 'guvence' : r.eff >= -1.5 ? 'gercekci' : 'hedef'; }
+    // Tercih motoru (MemurOl/src/lib/tercihMotoru.ts → motor.js): uygulama ve siteyle AYNI hesap.
+    // Her kadro için yerleşme olasılığı: geçmiş taban (aynı kadro / benzer kadro / unvan tahmini) + kontenjan + belirsizlik.
+    const M = window.MO_MOTOR;
+    const view = (r) => ({ code: r.code, title: r.title, city: r.city, quota: r.quota, scoreType: r._st || SCORE[f.edu], base: r.base, term: r.term, me: r._me });
+    if (!D.stats) D.stats = M.buildStats(D.rows.map((r) => view({ ...r, base: D.base[r.code] ?? null, term: D.term[r.code] || '' })));
+    const TIERMAP = { guvence: 'guvence', gercekci: 'gercekci', hedef: 'hedef', uzak: 'uzak' };
+    for (const r of all) { r.est = M.estimate(view(r), me, D.stats); r.tier = TIERMAP[r.est.band]; }
     const local = all.filter(inCity);
     if (f.plan === 'rapor') {
-      // Temel rapor: uygun kadroların tamamı (en çok 80), şansa göre
-      const order = { hedef: 0, gercekci: 1, guvence: 2, veri: 3 };
-      return { list: local.sort((a, b) => order[a.tier] - order[b.tier] || a.eff - b.eff).slice(0, 80), total: local.length, outside: 0, ranked: false };
+      // Temel rapor: uygun kadroların tamamı (en çok 80), olasılığa göre gruplu
+      const order = { uzak: 0, hedef: 1, gercekci: 2, guvence: 3 };
+      const L = local.sort((a, b) => order[a.tier] - order[b.tier] || a.est.z - b.est.z).slice(0, 80);
+      return { list: L, total: local.length, outside: 0, ranked: false, placeProb: M.placementProbability(L.map((r) => r.est.p)), warnings: [] };
     }
-    const max = D.max;
-    const byEff = (a, b) => b.eff - a.eff;
-    const cityRank = (r) => { const i = f.cities.indexOf(low(r.city)); return i < 0 ? 99 : i; };
-    const outsidePool = all.filter((r) => !inCity(r)).sort(byEff);
-    // Liste kurma: güvence (eff ≥ 1,5) yeterliyse üstte puanına yakın iddialı/gerçekçi kadrolar, ortada puanına en yakın güvenceler,
-    // en altta en güvenli 5 kadro. Sıra yerleşme şansını düşürmez (yerleştirme puanının yettiği ilk tercihte durur), daha iyi kadroyu dener.
-    // Güvence azsa (ör. puanı tabanların altında): yerleşme olasılığı en yüksek kadrolar seçilir.
-    const build = (pool, nAmb, ambMin) => {
-      const safe = pool.filter((r) => r.eff >= 1.5).sort((a, b) => a.eff - b.eff);
-      if (safe.length < 10) return [...pool].sort(byEff).slice(0, max);
-      const amb = pool.filter((r) => r.eff < 1.5 && r.eff >= ambMin).sort(byEff).slice(0, nAmb);
-      const safest = safe.slice(-5);
-      const mid = safe.filter((r) => !safest.includes(r)).slice(0, Math.max(0, max - amb.length - safest.length));
-      const out = [...amb, ...mid, ...safest];
-      for (const r of [...pool].sort(byEff)) { if (out.length >= max) break; if (!out.includes(r)) out.push(r); }
-      return out.slice(0, max);
-    };
-    const AMB = { yerles: [6, -1.5], denge: [10, -4], yer: [10, -4] }[f.prio] || [10, -4];
-    let pick = build(local, ...AMB);
-    let outside = 0;
-    const addOutside = (r) => { r.outside = true; pick.push(r); outside++; };
-    if (!wantAll && f.prio === 'yerles') {
-      // Bir yere yerleşmek: seçilen şehirlerde en az 6 güvence yoksa şehir dışından güvenceler; hak kalırsa şehir dışının en ulaşılabilirleriyle doldurulur
-      const need = 6 - pick.filter((r) => r.eff >= 1.5).length;
-      const safeOut = outsidePool.filter((x) => x.eff >= 1.5).slice(0, Math.max(0, need));
-      while (pick.length + safeOut.length > max) pick.splice(pick.indexOf([...pick].sort((x, y) => x.eff - y.eff)[0]), 1);
-      safeOut.forEach(addOutside);
-      for (const r of outsidePool) { if (pick.length >= max) break; if (!pick.includes(r)) addOutside(r); }
-    } else if (!wantAll && f.prio === 'denge') {
-      const need = 3 - pick.filter((r) => r.eff >= 1.5).length;
-      const safeOut = outsidePool.filter((x) => x.eff >= 1.5).slice(0, Math.max(0, need));
-      while (pick.length + safeOut.length > max) pick.splice(pick.indexOf([...pick].sort((x, y) => x.eff - y.eff)[0]), 1);
-      safeOut.forEach(addOutside);
-    }
-    // Sıralama: yerleştirme, puanının yettiği ilk tercihte durur; bir yere yerleşmek isteyende sıra yerleşip yerleşmemeyi değiştirmez,
-    // sadece hangisine yerleşeceğini belirler. Bu yüzden zor (yerleşmesi daha az olası) kadrolar üstte, en güvenliler en altta.
-    // İstediğim şehir: önce adayın şehir sırası, şehir içinde zordan kolaya.
-    pick.sort(f.prio === 'yer' && !wantAll ? (a, b) => cityRank(a) - cityRank(b) || a.eff - b.eff : (a, b) => a.eff - b.eff);
-    // Yedek tercihler: listeye girmeyen en ulaşılabilir 5 kadro (listeden çıkardığının yerine)
-    const reservePool = (f.prio === 'yer' && !wantAll ? local : [...local, ...outsidePool]).filter((r) => !pick.includes(r)).sort(byEff);
-    const reserve = reservePool.slice(0, 5).map((r) => ({ ...r, outside: !inCity(r) }));
-    return { list: pick, reserve, total: local.length, outside, ranked: true };
+    const P = M.buildPortfolio(all, me, view, { cities: f.cities, prio: f.prio, max: D.max, stats: D.stats, reserve: 5 });
+    const tag = (x) => Object.assign(x.item, { outside: x.outside, section: x.section });
+    const list = P.list.map(tag);
+    const reserve = P.reserve.map((x) => ({ ...x.item, outside: x.outside, section: x.section }));
+    return { list, reserve, total: local.length, outside: list.filter((r) => r.outside).length, ranked: true, placeProb: P.placeProb, warnings: P.warnings, counts: P.counts };
   }
 
   // ---------------------------------------------------------------- rapor
@@ -318,6 +479,14 @@ window.MO_VERIFY={"kty":"EC","x":"rrdXzIAjR39CumS51jMYBSTAROfleanrNi46HMRzglE","
     $('#fname').textContent = fn; document.title = fn.replace(/\.pdf$/, '');
   }
 
+  const riskBlock = (S) => {
+    const w = S.warnings || [];
+    if (!S.ranked && !(S.placeProb < 0.5)) return '';
+    if (w.includes('HIGH_UNPLACED_RISK') || (!S.ranked && S.placeProb < 0.5)) return `<div class="r-risk"><b>Açıkta kalma riskin yüksek (yerleşme olasılığı yaklaşık ${pct(S.placeProb)}).</b> Puanın, sana uygun kadroların beklenen tabanlarının altında; bu dönem hiçbir sıralama güvence oluşturamaz. Liste yine de yerleşme olasılığı en yüksek kadrolarla kuruldu. Yapabileceklerin:<ol><li>Başka KPSS puan türün varsa (ör. lisans mezunuysan P94 ya da P93) bize yaz; o kadroları da ekleyelim.</li><li>Kurumların kendi sözleşmeli ve geçici personel ilanlarını takip et; bir kısmı daha düşük KPSS puanı ister ya da KPSS istemez (MemurOl uygulamasında İlanlar).</li><li>Şehir seçtiysen şehirlerini genişlet.</li><li>Bir sonraki KPSS'de puanını yükseltmek en kalıcı çözümdür.</li></ol></div>`;
+    if (w.includes('NO_SAFE_ANCHOR')) return `<div class="r-risk warn"><b>Listende güvence kadrosu az.</b> Yerleşme olasılığın yaklaşık ${pct(S.placeProb)}. Puanına göre güvence sayılabilecek kadro sayısı sınırlı; liste olasılığı en yüksek kadrolarla tamamlandı.${w.includes('FEW_CANDIDATES') ? ' Seçtiğin şehirlerde az kadro var; şehirlerini genişletirsen olasılığın artar.' : ''}</div>`;
+    if (w.includes('FEW_CANDIDATES')) return `<div class="r-risk warn"><b>Seçtiğin şehirlerde sana uygun az kadro var.</b> 30 tercih hakkının tamamını kullanamıyorsun; şehirlerini genişletirsen yerleşme olasılığın artar.</div>`;
+    return '';
+  };
   function render(D, f, S) {
     const me = num(f.score);
     const cnt = (t) => S.list.filter((r) => r.tier === t).length;
@@ -326,16 +495,19 @@ window.MO_VERIFY={"kty":"EC","x":"rrdXzIAjR39CumS51jMYBSTAROfleanrNi46HMRzglE","
     const infos = [...new Set(S.list.flatMap((r) => (r.qualification_codes || []).filter((c) => OZEL.KURUM[c]?.[0] === 'i')))].sort();
     const date = new Date().toLocaleDateString('tr-TR', { day: 'numeric', month: 'long', year: 'numeric' });
     const cityTxt = f.cities.length ? f.cities.map((c) => c.replace(/^./, (x) => x.toLocaleUpperCase('tr'))).join(', ') : 'Tüm Türkiye';
+    const groupSections = S.ranked && !(f.prio === 'yer' && f.cities.length) && !(S.warnings || []).includes('HIGH_UNPLACED_RISK');
+    let lastSec = '';
     const rows = S.list.map((r, i) => {
-      const [lab, tone] = TIER[r.tier];
-      return `<tr>
+      const head = groupSections && r.section && r.section !== lastSec ? `<tr class="r-sec"><td colspan="8">${SECTION[r.section]}</td></tr>` : '';
+      lastSec = r.section || lastSec;
+      return `${head}<tr>
         <td class="n">${S.ranked ? i + 1 : ''}</td>
         <td class="code"><button type="button" class="cp" data-cp="${esc(r.code)}" title="Kodu kopyala">${esc(r.code)}</button></td>
         <td><b>${esc(r.title)}</b>${r._type ? ` <span class="sp">KPSS ${esc(r._type)} ile</span>` : ''}<br><span class="sub">${esc(r.institutions?.name || '')}</span>${r.special.length ? `<br><span class="sp">Kontrol et: ${r.special.map(esc).join(', ')}</span>` : ''}</td>
         <td>${esc(r.city)}${r.outside ? '<br><span class="sp">şehir dışı</span>' : ''}</td>
         <td class="c">${r.quota ?? ''}</td>
-        <td class="c">${fmt(r.base)}${r.term && r.base != null ? `<br><span class="sub">${esc(r.term)}</span>` : ''}</td>
-        <td><span class="t-tag ${tone}">${lab}</span></td>
+        <td class="c">${baseCell(r)}</td>
+        <td>${chanceCell(r)}</td>
         <td class="x no-print"><button type="button" data-rm="${esc(r.code)}" title="Çıkar">×</button></td>
       </tr>`;
     }).join('');
@@ -354,10 +526,12 @@ window.MO_VERIFY={"kty":"EC","x":"rrdXzIAjR39CumS51jMYBSTAROfleanrNi46HMRzglE","
         <tr><td>Öncelik</td><td colspan="3">${esc(PRIO[f.prio])}</td></tr></table>
       <div class="r-sum">
         <div><b>${S.total}</b><span>bölümüne uygun kadro</span></div>
-        <div class="danger"><b>${cnt('hedef')}</b><span>Hedef</span></div>
+        <div class="danger"><b>${cnt('hedef') + cnt('uzak')}</b><span>Hedef / uzak</span></div>
         <div class="check"><b>${cnt('gercekci')}</b><span>Gerçekçi</span></div>
         <div class="ok"><b>${cnt('guvence')}</b><span>Güvence</span></div>
+        ${S.placeProb != null ? `<div class="${S.placeProb >= 0.8 ? 'ok' : S.placeProb >= 0.5 ? 'check' : 'danger'}"><b>${pct(S.placeProb)}</b><span>listenle yaklaşık yerleşme olasılığı</span></div>` : ''}
       </div>
+      ${riskBlock(S)}
       ${S.ranked ? `<p class="r-note"><b>Bu liste AİS'e bu sırayla girilmek üzere hazırlandı.</b> ${PRIO_NOTE[f.prio] || PRIO_NOTE.denge} Yerleştirme, puanının yettiği ilk tercihte durur.${S.outside ? ` Seçtiğin şehirlerde yeterli güvenli kadro olmadığı için ${S.outside} şehir dışı kadro eklendi (yerleşme önceliğin gereği); istemezsen × ile çıkar, yerine yedek gelir.` : ''}</p>`
       : `<p class="r-note">Bölümüne ve puan türüne uyan kadrolar şansına göre gruplandı. Listeni kurarken zor kadroları üste, güvence kadrolarını alta koy.</p>`}
       <table class="r-list">
@@ -365,20 +539,22 @@ window.MO_VERIFY={"kty":"EC","x":"rrdXzIAjR39CumS51jMYBSTAROfleanrNi46HMRzglE","
         <tbody>${rows || '<tr><td colspan="8">Uygun kadro bulunamadı.</td></tr>'}</tbody>
       </table>
       ${S.reserve?.length ? `<h2 class="r-h2">Yedek tercihler</h2><p class="r-small">Listeye girmeyen en ulaşılabilir ${S.reserve.length} kadro. Listendeki bir kadroyu istemezsen ya da şartını sağlamazsan yerine sıradaki yedeği koy. Tercih hakkı ${D.max} ile sınırlı; bunları listeye ek olarak giremezsin.</p>
-      <table class="r-list"><thead><tr><th></th><th>Kadro kodu</th><th>Kadro</th><th>İl</th><th>Kont.</th><th>Geçmiş taban</th><th>Şans</th></tr></thead><tbody>${S.reserve.map((r, i) => { const [lab, tone] = TIER[r.tier]; return `<tr><td class="n">Y${i + 1}</td><td class="code"><button type="button" class="cp" data-cp="${esc(r.code)}" title="Kodu kopyala">${esc(r.code)}</button></td><td><b>${esc(r.title)}</b>${r._type ? ` <span class="sp">KPSS ${esc(r._type)} ile</span>` : ''}<br><span class="sub">${esc(r.institutions?.name || '')}</span>${r.special.length ? `<br><span class="sp">Kontrol et: ${r.special.map(esc).join(', ')}</span>` : ''}</td><td>${esc(r.city)}${r.outside ? '<br><span class="sp">şehir dışı</span>' : ''}</td><td class="c">${r.quota ?? ''}</td><td class="c">${fmt(r.base)}${r.term && r.base != null ? `<br><span class="sub">${esc(r.term)}</span>` : ''}</td><td><span class="t-tag ${tone}">${lab}</span></td></tr>`; }).join('')}</tbody></table>` : ''}
+      <table class="r-list"><thead><tr><th></th><th>Kadro kodu</th><th>Kadro</th><th>İl</th><th>Kont.</th><th>Geçmiş taban</th><th>Şans</th></tr></thead><tbody>${S.reserve.map((r, i) => { return `<tr><td class="n">Y${i + 1}</td><td class="code"><button type="button" class="cp" data-cp="${esc(r.code)}" title="Kodu kopyala">${esc(r.code)}</button></td><td><b>${esc(r.title)}</b>${r._type ? ` <span class="sp">KPSS ${esc(r._type)} ile</span>` : ''}<br><span class="sub">${esc(r.institutions?.name || '')}</span>${r.special.length ? `<br><span class="sp">Kontrol et: ${r.special.map(esc).join(', ')}</span>` : ''}</td><td>${esc(r.city)}${r.outside ? '<br><span class="sp">şehir dışı</span>' : ''}</td><td class="c">${r.quota ?? ''}</td><td class="c">${baseCell(r)}</td><td>${chanceCell(r)}</td></tr>`; }).join('')}</tbody></table>` : ''}
       ${specials.length ? `<h2 class="r-h2">Özel şart kodları</h2><p class="r-small">Cinsiyet, ehliyet, YDS ve belge şartlarını senin bilgilerine göre zaten kontrol ettik. Aşağıdaki şartları kılavuzdan oku; sağlamıyorsan o kadroyu AİS'e girme, yerleşirsen ataman yapılmaz.</p>
         <dl class="r-codes">${specials.map((c) => `<dt>${esc(c)}</dt><dd>${esc(OZEL.KURUM[c]?.[1] || D.dict[c] || 'Açıklama için ÖSYM kılavuzuna bak.')}</dd>`).join('')}</dl>` : ''}
       ${infos.length ? `<h2 class="r-h2">Bilmen gerekenler</h2><p class="r-small">Bu kodlar seni elemez; listendeki bazı kadrolarda geçer, tercih etmeden önce bil.</p>
         <dl class="r-codes">${infos.map((c) => `<dt>${esc(c)}</dt><dd>${esc(OZEL.KURUM[c][1])}</dd>`).join('')}</dl>` : ''}
       <h2 class="r-h2">Şans etiketleri ve sıralama nasıl hesaplandı?</h2>
       <dl class="r-codes">
-        <dt>Güvence</dt><dd>Puanın, kadronun düzeltilmiş geçmiş tabanının en az 1,5 puan üstünde. Yerleşme olasılığın yüksek.</dd>
-        <dt>Gerçekçi</dt><dd>Puanın, düzeltilmiş tabana 1,5 puan yakınlıkta (altında ya da üstünde). Yerleşebilirsin ama garanti değil.</dd>
-        <dt>Hedef</dt><dd>Puanın, düzeltilmiş tabanın 1,5 puandan fazla altında. Taban o yıl düşerse yerleşebilirsin; olasılık düşük.</dd>
-        <dt>Yeni kadro</dt><dd>Bu kadro geçmiş dönemlerde yoktu, taban puanı bilinmiyor. Kontenjanı büyüdükçe şansı artar; ilk yıl tabanları çoğu zaman beklenenden düşük gelebilir ama kesin değildir.</dd>
-        <dt>Geçmiş taban</dt><dd>Önceki dönemde bu kadroya yerleşen en düşük puan. Yanında dönem yazar (ör. 2026/1). "benzer" yazıyorsa aynı kadro geçen dönem yoktu; aynı kurumun aynı unvan ve ildeki benzer kadrosunun tabanı kullanıldı, bu yüzden daha belirsizdir.</dd>
-        <dt>Düzeltme</dt><dd>Etiketi yalnızca puan farkı belirlemez. Kontenjan büyüdükçe yerleşme puanı düşme eğiliminde olduğu için kalabalık kadrolara pay verdik; "benzer" kadrodan tahmin edilen tabanlarda temkinli davrandık. Bu yüzden tabanı biraz daha düşük, tek kişilik bir kadro "Gerçekçi", tabanı biraz daha yüksek ama kalabalık bir kadro ondan önde görünebilir.</dd>
-        <dt>Sıra</dt><dd>ÖSYM yerleştirmesi, puanının yettiği ilk tercihte durur. Bu yüzden yerleşmesi zor kadrolar üstte, en güvenliler en altta; sıra yerleşip yerleşmeyeceğini değiştirmez, hangisine yerleşeceğini belirler. Şehir öncelikli listede önce senin şehir sıran gelir.</dd>
+        <dt>Yerleşme olasılığı</dt><dd>Her kadro için tahmin edilen olasılık. Üç veriyi birlikte kullanır: kadronun beklenen tabanı, kontenjanı ve verinin ne kadar güvenilir olduğu. Puanın beklenen tabana ne kadar yakın ya da üstündeyse olasılık o kadar yüksek.</dd>
+        <dt>Beklenen taban</dt><dd>Önce aynı kadronun geçen dönem tabanı kullanılır (en güvenilir). Aynı kadro yoksa aynı kurumun aynı unvan ve ildeki benzer kadrosu ("benzer"). Kadro bu dönem yeniyse aynı puan türündeki aynı unvanlı kadroların ortanca tabanı ("unvan tahmini", ≈ ile gösterilir).</dd>
+        <dt>Kontenjan</dt><dd>Kalabalık kadrolarda son yerleşenin puanı düşme eğilimindedir; bu yüzden çok kişilik kadroların beklenen tabanı biraz aşağı çekilir.</dd>
+        <dt>Güvence</dt><dd>Yerleşme olasılığı %80 ve üstü. Listenin en altındaki "garanti" bölümü; açıkta kalmamak için.</dd>
+        <dt>Gerçekçi</dt><dd>%45 ile %80 arası. Yerleşebilirsin ama garanti değil.</dd>
+        <dt>Hedef</dt><dd>%12 ile %45 arası. Taban o dönem düşerse yerleşebilirsin.</dd>
+        <dt>Uzak</dt><dd>%12'nin altı. Puanın beklenen tabanın belirgin altında.</dd>
+        <dt>Toplam olasılık</dt><dd>Listedeki kadrolardan en az birine yerleşme olasılığının yaklaşık değeri. Kadroların tabanları birlikte hareket ettiği için tercihleri birbirinden bağımsız saymadık; bu yüzden temkinli bir tahmindir. Kesinlik değil, yön göstericidir.</dd>
+        <dt>Sıra</dt><dd>ÖSYM, adayları puan üstünlüğüne göre, tercih sırasına bakarak yerleştirir; puanının yettiği ilk tercihine yerleşirsin. Sıra, yerleşip yerleşmeyeceğini değiştirmez, hangisine yerleşeceğini belirler. Bu yüzden üstte iddialı tercihler, ortada gerçekçiler, en altta güvenceler var. Şehir öncelikli listede önce senin şehir sıran gelir.</dd>
       </dl>
       <h2 class="r-h2">AİS'e giriş</h2>
       <ol class="r-steps"><li>ais.osym.gov.tr adresine T.C. kimlik numaran ve ÖSYM şifrenle ya da e-Devlet ile gir.</li>
@@ -448,6 +624,48 @@ window.MO_VERIFY={"kty":"EC","x":"rrdXzIAjR39CumS51jMYBSTAROfleanrNi46HMRzglE","
       const txt = `Merhaba${nm ? ' ' + nm : ''} 👋 Kişiye özel tercih raporun hazır:\n${url}\n\nRaporda "PDF olarak kaydet" ve "AİS kodlarını kopyala" butonları var. Şartını sağlamadığın bir kadro görürsen × ile çıkar, liste kendiliğinden yenilenir. Son gün 24 Aralık 23.59.`;
       try { await navigator.clipboard.writeText(txt); btn.textContent = '✓ Kopyalandı, müşterinin sohbetine yapıştır'; } catch { prompt('Kopyala:', txt); }
       setTimeout(() => (btn.textContent = label), 3000);
+    };
+  }
+  // ---------------------------------------------------------------- yapay zekâ ile son kontrol (yalnız panel, elle)
+  // Otomatik çalışmaz. Anahtar repoda ya da kilit.js'te değildir: ilk kullanımda sen yapıştırırsın, yalnız bu tarayıcıda saklanır.
+  // Gönderilen: öğrenim, puanlar, şehirler, öncelik ve liste. Ad, telefon, sipariş kodu gönderilmez.
+  if (window.MO_SIGN) {
+    const aiBtn = document.createElement('button');
+    aiBtn.className = 'btn btn-gold btn-block'; aiBtn.type = 'button'; aiBtn.id = 'aiBtn'; aiBtn.style.marginTop = '10px';
+    const aiLabel = '🤖 Yapay zekâ ile son kontrol (ücretli, elle)';
+    aiBtn.textContent = aiLabel;
+    $('#printBtn').before(aiBtn);
+    const KEY = 'mo_gemini_key';
+    aiBtn.onclick = async () => {
+      if (!last) return;
+      let key = localStorage.getItem(KEY);
+      if (!key) { key = (prompt('Gemini API anahtarını yapıştır (yalnız bu tarayıcıda saklanır; silmek için kutuyu boş bırakıp Tamam):') || '').trim(); if (!key) return; localStorage.setItem(KEY, key); }
+      const { D, f } = last; const S = select(D, f);
+      const row = (r, i) => `${i}. ${r.code} | ${r.title} | ${r.city} | kont ${r.quota} | taban ${r.base ?? '-'} ${r.term || ''} | beklenen ${r.est?.mu?.toFixed(2) ?? '-'} (${r.est?.source}) | olasılık %${Math.round((r.est?.p || 0) * 100)} | ${r.section || ''}${r.outside ? ' | şehir dışı' : ''}${r._type ? ' | ' + r._type + ' ile' : ''}${r.special?.length ? ' | kontrol: ' + r.special.join(',') : ''}`;
+      const prompt_ = [
+        'Sen yıllardır KPSS merkezi atama tercih danışmanlığı yapan bir uzmansın. ÖSYM adayları puan üstünlüğüne göre, tercih sırasına bakarak yerleştirir; aday puanının yettiği ilk tercihine yerleşir; en çok ' + D.max + ' tercih yapılır.',
+        'Aşağıdaki liste bir motorla hazırlandı (beklenen taban: aynı kadronun geçmiş tabanı, yoksa benzer kadro, yoksa unvan ortancası; kontenjan düzeltmesi var). Listeyi denetle.',
+        `Aday: ${f.edu} · ${f.program} · KPSS ${SCORE[f.edu]} ${f.score}${(D.tracks || []).slice(1).map((t) => ` · ${t.type} ${t.score}`).join('')} · cinsiyet ${f.gender || '-'} · şehirler: ${f.cities.join(', ') || 'Tüm Türkiye'} · öncelik: ${PRIO[f.prio]}`,
+        `Motorun tahmini yerleşme olasılığı: %${Math.round((S.placeProb || 0) * 100)}. Uyarılar: ${(S.warnings || []).join(', ') || 'yok'}`,
+        'LİSTE (sıra. kod | unvan | il | kontenjan | geçmiş taban | beklenen | olasılık | bölüm):', ...S.list.map((r, i) => row(r, i + 1)),
+        'YEDEKLER:', ...(S.reserve || []).map((r, i) => row(r, 'Y' + (i + 1))),
+        'Türkçe, kısa ve maddeli yanıt ver: 1) Sıralama hatası var mı (daha zor kadro daha kolayın altında kalmış mı)? 2) Güvence yeterli mi, açıkta kalma riski? 3) Listeden çıkarılıp yedekle değiştirilmesi gereken kadro var mı (kod vererek)? 4) Adaya verilecek 2-3 cümlelik net tavsiye. Uydurma veri ekleme; yalnız verilen bilgileri kullan.',
+      ].join('\n');
+      aiBtn.disabled = true; aiBtn.textContent = '⏳ Yapay zekâ inceliyor…';
+      try {
+        const res = await fetch('https://generativelanguage.googleapis.com/v1beta/models/gemini-pro-latest:generateContent', {
+          method: 'POST', headers: { 'Content-Type': 'application/json', 'x-goog-api-key': key },
+          body: JSON.stringify({ contents: [{ role: 'user', parts: [{ text: prompt_ }] }], generationConfig: { temperature: 0.2 } }),
+        });
+        const j = await res.json();
+        if (!res.ok) { if (res.status === 400 || res.status === 403) localStorage.removeItem(KEY); throw new Error(j.error?.message || 'HTTP ' + res.status); }
+        const txt = (j.candidates?.[0]?.content?.parts || []).map((x) => x.text || '').join('').trim() || 'Yanıt boş geldi.';
+        const u = j.usageMetadata || {};
+        let box = $('#aiOut'); if (!box) { box = document.createElement('div'); box.id = 'aiOut'; box.className = 'card no-print'; box.style.cssText = 'margin:12px 0;padding:14px;white-space:pre-wrap;font-size:14px;line-height:1.5'; $('#report').prepend(box); }
+        box.textContent = `🤖 Yapay zekâ son kontrolü (yalnız sen görürsün; müşteri raporuna girmez)\n\n${txt}\n\n— ${u.promptTokenCount || '?'} giriş + ${u.candidatesTokenCount || '?'} çıkış token`;
+        box.scrollIntoView({ behavior: 'smooth' });
+      } catch (e) { alert('Yapay zekâ kontrolü yapılamadı: ' + e.message); }
+      aiBtn.disabled = false; aiBtn.textContent = aiLabel;
     };
   }
   if (window.MO_VERIFY) {

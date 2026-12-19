@@ -264,15 +264,10 @@
       return targets.some((t) => hay.includes(`|${t}|`));
     });
   };
-  // Rapor aracıyla aynı yerleşme göstergesi: puan farkı + kontenjan + verinin güvenilirliği ("benzer" kadrodan tahmin daha belirsiz)
-  const chance = (mine, base, term = '', quota = 1) => {
-    if (base == null) return { label: 'Yeni kadro', tone: '' };
-    const qb = Math.min(2.5, 0.8 * Math.log(Math.max(1, quota || 1)));
-    const d = /benzer/.test(term) ? mine - base - 0.5 + qb * 0.8 : mine - base + qb * 0.3;
-    if (d >= 1.5) return { label: 'Güvence', tone: 'ok' };
-    if (d >= -1.5) return { label: 'Gerçekçi', tone: 'check' };
-    return { label: 'Hedef', tone: 'danger' };
-  };
+  // Rapor aracı ve uygulamayla AYNI tercih motoru (motor.js ← MemurOl/src/lib/tercihMotoru.ts):
+  // beklenen taban (aynı kadro → benzer kadro → unvan ortancası) + kontenjan + verinin güvenilirliği → yerleşme olasılığı
+  const BAND_UI = { guvence: ['Güvence', 'ok'], gercekci: ['Gerçekçi', 'check'], hedef: ['Hedef', 'danger'], uzak: ['Uzak', 'danger'] };
+  const chance = (k, me, stats) => { const e = window.MO_MOTOR.estimate(k, me, stats); const [label, tone] = BAND_UI[e.band]; return { label, tone, p: e.p }; };
 
   async function sb(path) {
     const r = await fetch(`${CONFIG.supabaseUrl}/rest/v1/${path}`, { headers: { apikey: CONFIG.supabaseKey } });
@@ -304,6 +299,7 @@
       rows.push(...page);
       if (page.length < 1000) break;
     }
+    const allRows = rows;
     const all = !st.cities.length || st.cities.includes('*');
     const cityKey = new Set(st.cities.map((c) => c.toLocaleLowerCase('tr')));
     rows = rows.filter((r) => all || cityKey.has(String(r.city).toLocaleLowerCase('tr')));
@@ -316,11 +312,14 @@
     const ozelRemoved = verd.length - fit.length;
     const kurum = verd.filter((x) => x.o.v === 'unknown').length;
     const base = {};
-    const codes = fit.map((r) => r.code);
+    const codes = allRows.map((r) => r.code);
     const term = {};
-    for (let i = 0; i < codes.length; i += 150) (await sb(`atama_history?select=code,term,base_score&code=in.(${codes.slice(i, i + 150).join(',')})&order=term.desc`)).forEach((h) => { if (!(h.code in base)) { base[h.code] = h.base_score == null ? null : Number(h.base_score); term[h.code] = h.term; } });
+    const chunks = []; for (let i = 0; i < codes.length; i += 150) chunks.push(codes.slice(i, i + 150));
+    (await Promise.all(chunks.map((c) => sb(`atama_history?select=code,term,base_score&code=in.(${c.join(',')})&order=term.desc`)))).flat().forEach((h) => { if (!(h.code in base)) { base[h.code] = h.base_score == null ? null : Number(h.base_score); term[h.code] = h.term; } });
     const me = num(score);
-    return { list: fit.map((r) => ({ ...r, base: base[r.code] ?? null, ch: chance(me, base[r.code] ?? null, term[r.code], r.quota) })), ozelRemoved, kurum };
+    const view = (r) => ({ code: r.code, title: r.title, city: r.city, quota: r.quota, scoreType: type, base: base[r.code] ?? null, term: term[r.code] || '' });
+    const stats = window.MO_MOTOR.buildStats(allRows.map(view));
+    return { list: fit.map((r) => ({ ...r, base: base[r.code] ?? null, ch: chance(view(r), me, stats) })), ozelRemoved, kurum };
   }
 
   async function analyze() {
@@ -333,7 +332,7 @@
     const res = await Promise.all(tracks.map((t) => analyzeTrack(per, ...t)));
     const list = res.flatMap((x) => x.list), ozelRemoved = res.reduce((n, x) => n + x.ozelRemoved, 0), kurum = res.reduce((n, x) => n + x.kurum, 0);
     const count = (t) => list.filter((x) => x.ch.tone === t).length;
-    list.sort((a, b) => (b.base ?? 101) - (a.base ?? 101));
+    list.sort((a, b) => a.ch.p - b.ch.p);
     return { total: list.length, ok: count('ok'), check: count('check'), danger: count('danger'), sample: list, ozelRemoved, kurum };
   }
 
@@ -352,7 +351,7 @@
       const show = a.sample.slice(0, 3), lock = a.sample.slice(3, 8);
       const row = (r, l) => `<li class="${l ? 'locked' : ''}"><span><b>${esc(r.title)}</b><br><span class="t-hint">${esc(r.institutions?.name || '')} · ${esc(r.city)}</span></span><span class="t-tag ${r.ch.tone}">${r.ch.label}</span></li>`;
       body = `<h3>${esc(st.name)}, sana uygun ${a.total} kadro bulduk</h3>${summary}
-        <div class="t-tiers"><div class="t-tier danger"><b>${a.danger}</b><span>Hedef</span></div><div class="t-tier check"><b>${a.check}</b><span>Gerçekçi</span></div><div class="t-tier ok"><b>${a.ok}</b><span>Güvence</span></div></div>
+        <div class="t-tiers"><div class="t-tier danger"><b>${a.danger}</b><span>Hedef / uzak</span></div><div class="t-tier check"><b>${a.check}</b><span>Gerçekçi</span></div><div class="t-tier ok"><b>${a.ok}</b><span>Güvence</span></div></div>
         ${a.ok === 0 ? (st.cities.includes('*') ? '<p class="note"><b>Dikkat:</b> Puanın, uygun kadroların geçmiş taban puanlarının altında; güvence kadron görünmüyor. Premium raporda yerleşme şansı en yüksek kadroları (yeni kadrolar ve büyük kontenjanlar dahil) seçip sıralarız. Yerleşme garantisi kimse veremez.</p>' : '<p class="note"><b>Dikkat:</b> Seçtiğin şehirlerde güvence kadron görünmüyor. Premium raporda, varsa şehir dışından güvence tercihleri ekleriz.</p>') : ''}
         ${a.ozelRemoved || a.kurum ? `<p class="t-hint">${a.ozelRemoved ? `Özel şartını sağlamadığın <b>${a.ozelRemoved}</b> kadro elendi. ` : ''}${a.kurum ? `<b>${a.kurum}</b> kadronun ek özel şartı var (yaş, boy, belge vb.); raporda tek tek kontrol ederiz.` : ''}</p>` : ''}
         <ul class="t-rows">${show.map((r) => row(r, false)).join('')}${lock.map((r) => row(r, true)).join('')}</ul>

@@ -17,7 +17,7 @@ select.t-field { appearance: auto; }
 .r-prof { width: 100%; border-collapse: collapse; margin: 0 0 12px; font-size: 13px; }
 .r-prof td { padding: 5px 8px; border: 1px solid #dfe4eb; }
 .r-prof td:nth-child(odd) { color: #4e5a6b; width: 14%; background: #f5f7fa; }
-.r-sum { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; margin: 10px 0; }
+.r-sum { display: grid; grid-template-columns: repeat(auto-fit, minmax(110px, 1fr)); gap: 8px; margin: 10px 0; }
 .r-sum div { border-radius: 10px; background: #e9effb; padding: 8px 10px; }
 .r-sum b { display: block; font-size: 22px; line-height: 1.1; }
 .r-sum span { font-size: 12px; color: #4e5a6b; }
@@ -73,3 +73,10 @@ select.t-field { appearance: auto; }
   .r-list th, .r-list td { white-space: nowrap; }
   .r-list td:nth-child(3) { white-space: normal; min-width: 170px; }
 }
+
+/* Tercih motoru: katman başlıkları ve risk uyarısı */
+.r-list tr.r-sec td { background: var(--paper-2, #f3efe6); font-weight: 700; font-size: 13px; padding: 8px 10px; border-top: 2px solid var(--ink, #1d2433); }
+.r-risk { margin: 12px 0; padding: 12px 14px; border-radius: 10px; border: 1.5px solid #b3261e; background: #fdf0ef; font-size: 14px; line-height: 1.5; }
+.r-risk.warn { border-color: #a86b00; background: #fff6e5; }
+.r-risk ol { margin: 6px 0 0 18px; padding: 0; }
+@media print { .r-list tr.r-sec td { -webkit-print-color-adjust: exact; print-color-adjust: exact; } .r-risk { break-inside: avoid; } }
