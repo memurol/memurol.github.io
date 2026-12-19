@@ -204,6 +204,15 @@ const buildPortfolio = (pool, me, view, opts) => {
         const nAlt = relative ? Math.max(1, Math.round(n * 0.3)) : nSafe;
         list = list.map((x, i) => ({ ...x, section: i < nUst && x.est.band !== 'guvence' ? 'ust' : i >= n - nAlt ? 'garanti' : 'orta' }));
     }
+    // Gerçekçi ya da güvence hiç yoksa (puan hiçbir kadroya yetmiyor) liste puanına en yakın kadrodan başlar:
+    // beklenen tabanı puanına en yakın olan 1. sırada, uzaklaştıkça aşağı. Bölümler: en yakın %30 / sonraki / en uzak.
+    const nearFirst = list.length > 0 && !list.some((x) => x.est.band === 'guvence' || x.est.band === 'gercekci');
+    if (nearFirst) {
+        list.sort(prio === 'yer' && !wantAll ? (a, b) => cityRank(a.item) - cityRank(b.item) || byP(a, b) : byP);
+        const n = list.length;
+        const nNear = Math.max(1, Math.round(n * 0.3));
+        list = list.map((x, i) => ({ ...x, section: i < nNear ? 'garanti' : i >= n - Math.min(plan.ust, Math.max(0, n - nNear)) ? 'ust' : 'orta' }));
+    }
     // Yedek: listeye girmeyen, gelme olasılığı en yüksek kadrolar (şehir öncelikliyse yalnız seçilen şehirler)
     const rest = resSrc.filter((x) => !pick.includes(x)).sort(byP).slice(0, nRes);
     const reserve = rest.map((x) => ({ ...x, section: sectionOf(x.est.band) }));
@@ -216,7 +225,7 @@ const buildPortfolio = (pool, me, view, opts) => {
         warnings.push('HIGH_UNPLACED_RISK');
     if (list.length < Math.min(10, max))
         warnings.push('FEW_CANDIDATES');
-    return { list, reserve, placeProb, counts, warnings, relative };
+    return { list, reserve, placeProb, counts, warnings, relative, nearFirst };
 };
 exports.buildPortfolio = buildPortfolio;
 

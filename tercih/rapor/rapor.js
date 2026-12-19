@@ -205,6 +205,15 @@ const buildPortfolio = (pool, me, view, opts) => {
         const nAlt = relative ? Math.max(1, Math.round(n * 0.3)) : nSafe;
         list = list.map((x, i) => ({ ...x, section: i < nUst && x.est.band !== 'guvence' ? 'ust' : i >= n - nAlt ? 'garanti' : 'orta' }));
     }
+    // Gerçekçi ya da güvence hiç yoksa (puan hiçbir kadroya yetmiyor) liste puanına en yakın kadrodan başlar:
+    // beklenen tabanı puanına en yakın olan 1. sırada, uzaklaştıkça aşağı. Bölümler: en yakın %30 / sonraki / en uzak.
+    const nearFirst = list.length > 0 && !list.some((x) => x.est.band === 'guvence' || x.est.band === 'gercekci');
+    if (nearFirst) {
+        list.sort(prio === 'yer' && !wantAll ? (a, b) => cityRank(a.item) - cityRank(b.item) || byP(a, b) : byP);
+        const n = list.length;
+        const nNear = Math.max(1, Math.round(n * 0.3));
+        list = list.map((x, i) => ({ ...x, section: i < nNear ? 'garanti' : i >= n - Math.min(plan.ust, Math.max(0, n - nNear)) ? 'ust' : 'orta' }));
+    }
     // Yedek: listeye girmeyen, gelme olasılığı en yüksek kadrolar (şehir öncelikliyse yalnız seçilen şehirler)
     const rest = resSrc.filter((x) => !pick.includes(x)).sort(byP).slice(0, nRes);
     const reserve = rest.map((x) => ({ ...x, section: sectionOf(x.est.band) }));
@@ -217,7 +226,7 @@ const buildPortfolio = (pool, me, view, opts) => {
         warnings.push('HIGH_UNPLACED_RISK');
     if (list.length < Math.min(10, max))
         warnings.push('FEW_CANDIDATES');
-    return { list, reserve, placeProb, counts, warnings, relative };
+    return { list, reserve, placeProb, counts, warnings, relative, nearFirst };
 };
 exports.buildPortfolio = buildPortfolio;
 
@@ -437,6 +446,7 @@ exports.buildPortfolio = buildPortfolio;
   const TIER = { uzak: ['Uzak', 'danger'], hedef: ['Hedef', 'danger'], gercekci: ['Gerçekçi', 'check'], guvence: ['Güvence', 'ok'], veri: ['Yeni kadro', ''] };
   const pct = (p) => (p == null ? '' : p < 0.01 ? '%1\'den az' : p > 0.99 ? '%99+' : '%' + Math.round(p * 100));
   const SECTION = { ust: 'Üst sıralar · iddialı tercihler (tutarsa daha iyi kadro)', orta: 'Orta · gerçekçi tercihler', garanti: 'Garanti · güvence tercihleri (açıkta kalmamak için)' };
+  const SECTION_NEAR = { garanti: 'Başta · puanına en yakın kadrolar (gelme ihtimali en yüksek olanlar)', orta: 'Sonra · biraz daha uzak kadrolar', ust: 'Sonda · en uzak kadrolar' };
   const SECTION_REL = { ust: 'Üst · en zor tercihler (gelme ihtimali en düşük)', orta: 'Orta · ihtimali daha yüksek tercihler', garanti: 'Alt · sana en yakın, en olası tercihler (puanına göre yine de güvence değil)' };
   const baseCell = (r) => (r.base != null ? `${fmt(r.base)}${r.term ? `<br><span class="sub">${esc(r.term)}</span>` : ''}${r.est?.mu != null && Math.abs(r.est.mu - r.base) >= 0.3 ? `<br><span class="sub">beklenen ≈${fmt(r.est.mu)}</span>` : ''}` :r.est?.mu != null ? `≈${fmt(r.est.mu)}<br><span class="sub">unvan tahmini</span>` : '—');
   const chanceCell = (r) => { const [lab, tone] = TIER[r.tier] || TIER.veri; return `<span class="t-tag ${tone}">${lab}</span>${r.est ? `<br><span class="sub">${pct(r.est.p)}</span>` : ''}`; };
@@ -476,7 +486,7 @@ exports.buildPortfolio = buildPortfolio;
     const tag = (x) => Object.assign(x.item, { outside: x.outside, section: x.section });
     const list = P.list.map(tag);
     const reserve = P.reserve.map((x) => ({ ...x.item, outside: x.outside, section: x.section }));
-    return { me, list, reserve, total: local.length, outside: list.filter((r) => r.outside).length, ranked: true, placeProb: P.placeProb, warnings: P.warnings, counts: P.counts, relative: P.relative };
+    return { me, list, reserve, total: local.length, outside: list.filter((r) => r.outside).length, ranked: true, placeProb: P.placeProb, warnings: P.warnings, counts: P.counts, relative: P.relative, nearFirst: P.nearFirst };
   }
 
   // ---------------------------------------------------------------- rapor
@@ -512,7 +522,7 @@ exports.buildPortfolio = buildPortfolio;
     if (!S.ranked && !(S.placeProb < 0.5)) return '';
     const mus = (S.list || []).map((r) => r.est?.mu).filter((x) => x != null);
     const near = mus.length ? Math.min(...mus) : null;
-    if (w.includes('HIGH_UNPLACED_RISK') || (!S.ranked && S.placeProb < 0.5)) return `<div class="r-risk"><b>Açıkta kalma riskin yüksek (yerleşme olasılığı yaklaşık ${pct(S.placeProb)}).</b> Puanın, sana uygun kadroların beklenen tabanlarının altında${near != null ? ` (sana uygun kadrolar içinde beklenen tabanı en düşük olan ≈${fmt(near)}, senin puanın ${fmt(S.me)})` : ''}; bu dönem puanının yettiği kesin bir kadro yok. Liste yine de üst / orta / alt düzeninde kuruldu: en altta sana en yakın, en olası kadrolar var; yedekler de olasılığı en yüksek kadrolardan. Yapabileceklerin:<ol><li>Başka KPSS puan türün varsa (ör. lisans mezunuysan P94 ya da P93) bize yaz; o kadroları da ekleyelim.</li><li>Kurumların kendi sözleşmeli ve geçici personel ilanlarını takip et; bir kısmı daha düşük KPSS puanı ister ya da KPSS istemez (MemurOl uygulamasında İlanlar).</li><li>Şehir seçtiysen şehirlerini genişlet.</li><li>Bir sonraki KPSS'de puanını yükseltmek en kalıcı çözümdür.</li></ol></div>`;
+    if (w.includes('HIGH_UNPLACED_RISK') || (!S.ranked && S.placeProb < 0.5)) return `<div class="r-risk"><b>Açıkta kalma riskin yüksek (yerleşme olasılığı yaklaşık ${pct(S.placeProb)}).</b> Puanın, sana uygun kadroların beklenen tabanlarının altında${near != null ? ` (sana uygun kadrolar içinde beklenen tabanı en düşük olan ≈${fmt(near)}, senin puanın ${fmt(S.me)})` : ''}; bu dönem puanının yettiği kesin bir kadro yok. ${S.nearFirst ? 'Liste yine de puanına en yakın kadrolarla kuruldu ve en yakın kadrodan başlıyor; yedekler listeye girmeyenlerin en yakınları.' : 'Liste yine de üst / orta / alt düzeninde kuruldu: en altta sana en yakın, en olası kadrolar var; yedekler de olasılığı en yüksek kadrolardan.'} Yapabileceklerin:<ol><li>Başka KPSS puan türün varsa (ör. lisans mezunuysan P94 ya da P93) bize yaz; o kadroları da ekleyelim.</li><li>Kurumların kendi sözleşmeli ve geçici personel ilanlarını takip et; bir kısmı daha düşük KPSS puanı ister ya da KPSS istemez (MemurOl uygulamasında İlanlar).</li><li>Şehir seçtiysen şehirlerini genişlet.</li><li>Bir sonraki KPSS'de puanını yükseltmek en kalıcı çözümdür.</li></ol></div>`;
     if (w.includes('NO_SAFE_ANCHOR')) return `<div class="r-risk warn"><b>Listende güvence kadrosu az.</b> Yerleşme olasılığın yaklaşık ${pct(S.placeProb)}. Puanına göre güvence sayılabilecek kadro sayısı sınırlı; liste olasılığı en yüksek kadrolarla tamamlandı.${w.includes('FEW_CANDIDATES') ? ' Seçtiğin şehirlerde az kadro var; şehirlerini genişletirsen olasılığın artar.' : ''}</div>`;
     if (w.includes('FEW_CANDIDATES')) return `<div class="r-risk warn"><b>Seçtiğin şehirlerde sana uygun az kadro var.</b> 30 tercih hakkının tamamını kullanamıyorsun; şehirlerini genişletirsen yerleşme olasılığın artar.</div>`;
     return '';
@@ -528,7 +538,7 @@ exports.buildPortfolio = buildPortfolio;
     const groupSections = S.ranked && !(f.prio === 'yer' && f.cities.length);
     let lastSec = '';
     const rows = S.list.map((r, i) => {
-      const head = groupSections && r.section && r.section !== lastSec ? `<tr class="r-sec"><td colspan="8">${(S.relative ? SECTION_REL : SECTION)[r.section]}</td></tr>` : '';
+      const head = groupSections && r.section && r.section !== lastSec ? `<tr class="r-sec"><td colspan="8">${(S.nearFirst ? SECTION_NEAR : S.relative ? SECTION_REL : SECTION)[r.section]}</td></tr>` : '';
       lastSec = r.section || lastSec;
       return `${head}<tr>
         <td class="n">${S.ranked ? i + 1 : ''}</td>
@@ -562,7 +572,7 @@ exports.buildPortfolio = buildPortfolio;
         ${S.placeProb != null ? `<div class="${S.placeProb >= 0.8 ? 'ok' : S.placeProb >= 0.5 ? 'check' : 'danger'}"><b>${pct(S.placeProb)}</b><span>listenle yaklaşık yerleşme olasılığı</span></div>` : ''}
       </div>
       ${riskBlock(S)}
-      ${S.ranked ? `<p class="r-note"><b>Bu liste AİS'e bu sırayla girilmek üzere hazırlandı.</b> ${(S.warnings || []).includes('HIGH_UNPLACED_RISK') ? 'Puanına uygun güvence kadro olmadığı için liste, beklenen tabanı puanına en yakın (yerleşme olasılığı en yüksek) kadrolarla kuruldu (30 hakkın tamamı); yerleşme olasılığı yukarıdan aşağı artıyor, en altta sana en yakın kadrolar var.' : PRIO_NOTE[f.prio] || PRIO_NOTE.denge} Yerleştirme, puanının yettiği ilk tercihte durur.${S.outside ? ` Seçtiğin şehirlerde yeterli güvenli kadro olmadığı için ${S.outside} şehir dışı kadro eklendi (yerleşme önceliğin gereği); istemezsen × ile çıkar, yerine yedek gelir.` : ''}</p>`
+      ${S.ranked ? `<p class="r-note"><b>Bu liste AİS'e bu sırayla girilmek üzere hazırlandı.</b> ${S.nearFirst ? 'Puanına uygun güvence ya da gerçekçi kadro olmadığı için liste, beklenen tabanı puanına en yakın kadrolarla kuruldu (30 hakkın tamamı) ve puanına en yakın kadrodan başlıyor: 1. sırada tabanı sana en yakın kadro var, aşağı indikçe uzaklaşıyor. Yeni açılan kadroların geçmiş tabanı yok (≈ ile gösterilen tahmin); bunların tabanı tahminden düşük çıkabilir.' : (S.warnings || []).includes('HIGH_UNPLACED_RISK') ? 'Puanına uygun güvence kadro olmadığı için liste, beklenen tabanı puanına en yakın (yerleşme olasılığı en yüksek) kadrolarla kuruldu (30 hakkın tamamı); yerleşme olasılığı yukarıdan aşağı artıyor, en altta sana en yakın kadrolar var.' : PRIO_NOTE[f.prio] || PRIO_NOTE.denge} Yerleştirme, puanının yettiği ilk tercihte durur.${S.outside ? ` Seçtiğin şehirlerde yeterli güvenli kadro olmadığı için ${S.outside} şehir dışı kadro eklendi (yerleşme önceliğin gereği); istemezsen × ile çıkar, yerine yedek gelir.` : ''}</p>`
       : `<p class="r-note">Bölümüne ve puan türüne uyan kadrolar şansına göre gruplandı. Listeni kurarken zor kadroları üste, güvence kadrolarını alta koy.</p>`}
       <table class="r-list">
         <thead><tr><th>${S.ranked ? 'Sıra' : ''}</th><th>Kadro kodu<span class="no-print sub"><br>dokun, kopyalanır</span></th><th>Kadro</th><th>İl</th><th>Kont.</th><th>Geçmiş taban</th><th>Şans</th><th class="no-print"></th></tr></thead>
