@@ -158,10 +158,8 @@
 
   // Sipariş verdikten sonra bilgilerini tamamlayan müşteri: ?guncelle bağlantısı yalnızca özel şart sorusunu açar, ödeme ekranı yok
   const UPDATE = /guncelle/i.test(location.search + location.hash);
-  const OZEL_STEP = steps.findIndex((x) => x.q === 'Kadroların özel şartları');
-  const CITY_STEP = steps.findIndex((x) => x.q === 'Hangi şehirlerde çalışmak istersin?');
-  // Önceki bilgileri bu cihazda duruyorsa şehirlerini de değiştirebilir ve tüm bilgiler tek mesajda gider
-  const UPD = st.program && st.score ? [CITY_STEP, OZEL_STEP] : [OZEL_STEP];
+  // Düzeltme modu: tüm sorular önceki cevaplarla dolu gelir, yanlış olan değiştirilir, tüm bilgiler tek mesajda gider
+  const UPD = steps.map((_, i) => i);
   const ozelLines = () => [`Cinsiyet: ${st.gender || 'Belirtilmedi'}`, `Ehliyet: ${st.noLic ? 'Yok' : st.lic.length ? st.lic.join(', ') : 'Belirtilmedi'}`, `YDS: ${st.yds || 'Belirtilmedi'}`,
     `Belgeler: ${!st.docsSet ? 'Belirtilmedi' : st.docs.length ? OZEL.DOCS.filter(([k]) => st.docs.includes(k)).map(([, l]) => l).join(', ') : 'Yok'}`];
   function sendUpdate() {
@@ -474,8 +472,9 @@
   new IntersectionObserver(([e]) => fab.classList.toggle('show', !e.isIntersecting && !st.done)).observe($('#basla'));
 
   if (UPDATE) {
+    st.step = 0;
     render();
-    $('#baslaSub').textContent = UPD.length > 1 ? 'Önceki bilgilerin duruyor. İstersen şehirlerini değiştir, özel şartları işaretle ve tek dokunuşla bize gönder.' : 'Raporunu doğru hazırlayabilmemiz için kadroların özel şartlarını işaretle, tek dokunuşla bize gönder.';
+    $('#baslaSub').textContent = st.program ? 'Bilgilerin dolu geliyor. Yanlış olanı düzelt, Devam\'a bas; sonda tek dokunuşla bize gönder. Ek ücret yok.' : 'Bilgilerini doldur, sonda tek dokunuşla bize gönder. Ek ücret yok.';
     setTimeout(() => $('#basla').scrollIntoView({ behavior: 'smooth' }), 300);
   } else if (st.done) dataCheck.then(finish); else render();
 })();
