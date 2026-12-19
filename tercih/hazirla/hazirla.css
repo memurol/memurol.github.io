@@ -48,6 +48,7 @@ select.t-field { appearance: auto; }
 .r-list .cp.done { background: #f3f3f3; border-color: #bbb; color: #777; }
 .r-list .cp.ok { background: #13806C; border-color: #13806C; color: #fff; }
 .r-list .cp.ok::after { content: ' ✓'; }
+.panel .t-field.miss { border-color: #c0392b; background: #fff5f4; }
 @media print {
   .r-list .cp { border: 0; background: none; padding: 0; color: #000; }
   body { background: #fff !important; }

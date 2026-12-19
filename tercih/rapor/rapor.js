@@ -56,28 +56,49 @@ window.MO_VERIFY={"kty":"EC","x":"rrdXzIAjR39CumS51jMYBSTAROfleanrNi46HMRzglE","
     $('#f_docsSet').value = answered ? '1' : '';
     document.querySelectorAll('[data-doc]').forEach((cb) => { const l = OZEL.DOCS.find(([k]) => k === cb.dataset.doc)[1]; cb.checked = answered && dl.toLocaleLowerCase('tr').includes(l.toLocaleLowerCase('tr')); });
   };
+  // WhatsApp'tan kopyalanan metin "[14:14, 18.12.2026] +90 5xx: ..." ön ekleri taşır; satır başlarından temizlenir
+  const cleanMsg = (t) => t.replace(/\r/g, '').split('\n').map((x) => x.replace(/^\s*\[[^\]]{4,30}\]\s*[^:]{1,40}:\s*/, '').replace(/^[\s*•\-_]+/, '').replace(/[*_]+/g, '')).join('\n');
+  const KEYS = { 'Ad': 'Ad(?:ı|ın)?(?:\\s*soyad(?:ı)?)?', 'Sipariş kodu': 'Sipari[şs]\\s*kodu', 'Öğrenim': '[ÖO][ğg]renim(?:\\s*d[üu]zeyi)?', 'Bölüm': 'B[öo]l[üu]m(?:[üu]n)?', 'Puan': 'Puan(?:ı|ın)?', 'Şehirler': '[ŞS]ehir(?:ler)?', 'Öncelik': '[ÖO]ncelik', 'Cinsiyet': 'Cinsiyet', 'Ehliyet': 'Ehliyet', 'YDS': 'YDS', 'Belgeler': 'Belge(?:ler)?' };
+  const normEdu = (v) => { const x = v.toLocaleLowerCase('tr'); return /yüksek/.test(x) ? 'Yüksek lisans' : /ön\s*lisans|önlisans|meslek yüksek/.test(x) ? 'Ön lisans' : /lisans|fakülte|üniversite/.test(x) ? 'Lisans' : /orta|lise/.test(x) ? 'Ortaöğretim' : ''; };
+  const normPrio = (v) => { const x = v.toLocaleLowerCase('tr'); return /yerleş/.test(x) ? 'yerles' : /istediğim|şehir/.test(x) ? 'yer' : /denge/.test(x) ? 'denge' : ''; };
+  const markMissing = () => {
+    const req = [['#f_prog', 'Bölüm'], ['#f_score', 'Puan'], ['#f_name', 'Ad']];
+    const miss = req.filter(([id]) => !$(id).value.trim()).map(([, l]) => l);
+    req.forEach(([id]) => $(id).classList.toggle('miss', !$(id).value.trim()));
+    return miss;
+  };
   const fillFromMessage = () => {
-    const t = $('#paste').value;
-    const get = (k) => (t.match(new RegExp(`^\\s*${k}\\s*:\\s*(.+)$`, 'mi')) || [])[1]?.trim() || '';
+    const t = cleanMsg($('#paste').value);
+    const get = (k) => (t.match(new RegExp(`^\\s*(?:${KEYS[k] || k})\\s*[:：]\\s*(.+)$`, 'mi')) || [])[1]?.trim() || '';
     // Müşterinin sonradan gönderdiği "özel şart bilgilerim" mesajı: yalnızca şart alanları güncellenir, mevcut sipariş bilgileri kalır
-    if (!get('Bölüm') && get('Cinsiyet')) { fillOzel(get); $('#status').textContent = 'Özel şart bilgileri güncellendi.'; return !!$('#f_prog').value && !!$('#f_score').value; }
+    if (!get('Bölüm') && get('Cinsiyet')) { fillOzel(get); $('#status').textContent = 'Özel şart bilgileri güncellendi.'; markMissing(); return !!$('#f_prog').value && !!$('#f_score').value; }
+    // Tam mesaj: önceki müşteriden kalan her alan sıfırlanır, sonra mesajdakiler yazılır
     const plan = /Profesyonel/i.test(t) ? 'pro' : /Premium/i.test(t) ? 'premium' : /Tercih Raporu/i.test(t) ? 'rapor' : '';
-    if (plan) $('#f_plan').value = plan;
-    $('#f_code').value = get('Sipariş kodu');
+    $('#f_plan').value = plan || 'premium';
+    $('#f_code').value = get('Sipariş kodu') || (t.match(/\bMO-[A-Z0-9]{4}\b/i) || [''])[0].toUpperCase();
     $('#f_name').value = get('Ad');
-    const edu = get('Öğrenim'); if (SCORE[edu]) $('#f_edu').value = edu;
+    const edu = normEdu(get('Öğrenim')) || (/P94/i.test(t) ? 'Ortaöğretim' : /P93/i.test(t) ? 'Ön lisans' : /P3\b/i.test(t) ? 'Lisans' : '');
+    $('#f_edu').value = edu || 'Lisans';
     $('#f_prog').value = get('Bölüm');
-    const sc = get('Puan').match(/(\d+[.,]?\d*)\s*$/); $('#f_score').value = sc ? sc[1] : '';
-    const ci = get('Şehirler'); $('#f_cities').value = /tüm türkiye/i.test(ci) ? '' : ci;
-    const pr = get('Öncelik'); const pk = Object.keys(PRIO).find((k) => PRIO[k] === pr); if (pk) $('#f_prio').value = pk;
+    const pv = get('Puan').replace(/\bP\s?\d{1,3}\b/gi, ' '); const sc = pv.match(/(\d{2,3}(?:[.,]\d+)?)\s*$/) || pv.match(/(\d{2,3}(?:[.,]\d+)?)/); $('#f_score').value = sc ? sc[1] : '';
+    const ci = get('Şehirler'); $('#f_cities').value = /tüm türkiye|türkiye geneli|fark etmez|hepsi/i.test(ci) ? '' : ci;
+    $('#f_prio').value = normPrio(get('Öncelik')) || 'denge';
+    $('#f_skipKurum').checked = false;
     fillOzel(get);
-    $('#status').textContent = plan ? '' : 'Mesajda paket bulunamadı; elle seç.';
+    const miss = markMissing();
+    const warn = [!plan && 'paket bulunamadı (Premium seçildi)', !edu && 'öğrenim bulunamadı (Lisans seçildi)', miss.length && `eksik: ${miss.join(', ')}`].filter(Boolean);
+    $('#status').textContent = warn.length ? `Kontrol et: ${warn.join(' · ')}. Kutudan düzeltince rapor kendiliğinden yenilenir.` : '';
     return !!$('#f_prog').value && !!$('#f_score').value;
   };
   // Tek dokunuş: mesajdan doldur + raporu oluştur + rapora kaydır
-  const auto = async () => { if (!fillFromMessage()) { $('#status').textContent = 'Mesajda bölüm/puan bulunamadı; bunun bir MemurOl sipariş mesajı olduğundan emin ol.'; return; } removed = new Set(); await build(); if (!$('#report').hidden) $('#report').scrollIntoView({ behavior: 'smooth' }); };
-  $('#parseBtn').onclick = auto;
-  $('#paste').addEventListener('paste', () => setTimeout(auto, 50));
+  const auto = async (scroll = true) => { if (!fillFromMessage()) { $('#status').textContent = 'Mesajda bölüm/puan bulunamadı. Eksik kutuları elle doldur, rapor kendiliğinden oluşur.'; return; } removed = new Set(); await build(); if (scroll && !$('#report').hidden) $('#report').scrollIntoView({ behavior: 'smooth' }); };
+  $('#parseBtn').onclick = () => auto();
+  $('#paste').addEventListener('paste', () => setTimeout(() => auto(), 50));
+  // Metni elle düzeltince yeniden okunur (kaydırmadan)
+  let tPaste; $('#paste').addEventListener('input', () => { clearTimeout(tPaste); tPaste = setTimeout(() => auto(false), 700); });
+  // Kutulardan biri değişince rapor kendiliğinden yenilenir
+  let tForm; const rebuild = () => { clearTimeout(tForm); tForm = setTimeout(() => { markMissing(); build(); }, 600); };
+  document.querySelectorAll('main.panel input, main.panel select').forEach((el) => { if (el.id === 'paste') return; el.addEventListener(el.tagName === 'SELECT' || el.type === 'checkbox' ? 'change' : 'input', rebuild); });
   $('#clipBtn').onclick = async () => {
     try { $('#paste').value = await navigator.clipboard.readText(); auto(); }
     catch { $('#status').textContent = 'Panoya erişilemedi; mesajı aşağıdaki kutuya yapıştır.'; $('#paste').focus(); }
