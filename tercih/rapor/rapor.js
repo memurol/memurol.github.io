@@ -129,7 +129,9 @@ const buildPortfolio = (pool, me, view, opts) => {
     const inCity = (t) => wantAll || cities.includes(view(t).city.toLocaleLowerCase('tr'));
     const cityRank = (t) => { const i = cities.indexOf(view(t).city.toLocaleLowerCase('tr')); return i < 0 ? 99 : i; };
     const all = pool.map((item) => ({ item, est: (0, exports.estimate)(view(item), me, opts.stats), outside: !inCity(item) }));
-    const byP = (a, b) => b.est.z - a.est.z;
+    // Olasılık %1'in altındaysa belirsizlik (sigma) değil gerçek puan farkı önemli: tabanı adaya en yakın kadro önce.
+    const closeness = (e) => (e.p >= 0.01 || e.mu == null ? e.z : -100 + e.z * e.sigma);
+    const byP = (a, b) => closeness(b.est) - closeness(a.est);
     const local = all.filter((x) => !x.outside);
     const outside = all.filter((x) => x.outside).sort(byP);
     // Katman hedefleri (yeterli aday varsa): üst / orta / garanti
@@ -433,7 +435,7 @@ exports.buildPortfolio = buildPortfolio;
   const pct = (p) => (p == null ? '' : p < 0.01 ? '%1\'den az' : p > 0.99 ? '%99+' : '%' + Math.round(p * 100));
   const SECTION = { ust: 'Üst sıralar · iddialı tercihler (tutarsa daha iyi kadro)', orta: 'Orta · gerçekçi tercihler', garanti: 'Garanti · güvence tercihleri (açıkta kalmamak için)' };
   const SECTION_REL = { ust: 'Üst · en zor tercihler (gelme ihtimali en düşük)', orta: 'Orta · ihtimali daha yüksek tercihler', garanti: 'Alt · sana en yakın, en olası tercihler (puanına göre yine de güvence değil)' };
-  const baseCell = (r) => (r.base != null ? `${fmt(r.base)}${r.term ? `<br><span class="sub">${esc(r.term)}</span>` : ''}` : r.est?.mu != null ? `≈${fmt(r.est.mu)}<br><span class="sub">unvan tahmini</span>` : '—');
+  const baseCell = (r) => (r.base != null ? `${fmt(r.base)}${r.term ? `<br><span class="sub">${esc(r.term)}</span>` : ''}${r.est?.mu != null && Math.abs(r.est.mu - r.base) >= 0.3 ? `<br><span class="sub">beklenen ≈${fmt(r.est.mu)}</span>` : ''}` :r.est?.mu != null ? `≈${fmt(r.est.mu)}<br><span class="sub">unvan tahmini</span>` : '—');
   const chanceCell = (r) => { const [lab, tone] = TIER[r.tier] || TIER.veri; return `<span class="t-tag ${tone}">${lab}</span>${r.est ? `<br><span class="sub">${pct(r.est.p)}</span>` : ''}`; };
 
   let removed = new Set(), last = null;
