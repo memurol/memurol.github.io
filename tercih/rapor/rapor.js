@@ -145,6 +145,16 @@ const buildPortfolio = (pool, me, view, opts) => {
         }
     } };
     const band = (arr, b) => arr.filter((x) => x.est.band === b);
+    // Boş hakları doldururken neredeyse hiç şansı olmayan (%2'nin altı) kadrolarla liste şişirilmez:
+    // en çok 2 "hayal" tercihi; adayın hiç gerçekçi seçeneği yoksa sadece beklenen tabanı puanına en yakın 12 kadro.
+    const HOPELESS = 0.02;
+    const fill = (arr, n) => {
+        const sorted = [...arr].sort(byP);
+        take(sorted.filter((x) => x.est.p >= HOPELESS), n);
+        const real = pick.some((x) => x.est.p >= HOPELESS);
+        const used = pick.filter((x) => x.est.p < HOPELESS).length;
+        take(sorted.filter((x) => x.est.p < HOPELESS), Math.min(max - pick.length, Math.max(0, (real ? 2 : 12) - used)));
+    };
     const build = (src) => {
         const safe = band(src, 'guvence').sort(byP);
         const safeAnchors = safe.slice(0, 3); // en güvenli 3: listenin en altı
@@ -156,7 +166,7 @@ const buildPortfolio = (pool, me, view, opts) => {
         take(safeAnchors, 3);
         take(safeNear, safeQuota - 3);
         // Boş hak kalmasın: en yüksek olasılıklı kalanlarla tamamla
-        take([...src].sort(byP), max - pick.length);
+        fill(src, max - pick.length);
     };
     build(local);
     const warnings = [];
@@ -175,7 +185,7 @@ const buildPortfolio = (pool, me, view, opts) => {
         }
         if (pick.length < max) {
             const before = pick.length;
-            take(outside, max - pick.length);
+            fill(outside, max - pick.length);
             if (pick.length > before && !warnings.includes('OUTSIDE_ADDED'))
                 warnings.push('OUTSIDE_ADDED');
         }
@@ -184,7 +194,14 @@ const buildPortfolio = (pool, me, view, opts) => {
     // Şehir öncelikli: önce adayın şehir sırası, şehir içinde zordan kolaya.
     pick.sort(prio === 'yer' && !wantAll ? (a, b) => cityRank(a.item) - cityRank(b.item) || (0, exports.compareForList)(a.est, b.est) : (a, b) => (0, exports.compareForList)(a.est, b.est));
     const sectionOf = (b) => (b === 'guvence' ? 'garanti' : b === 'gercekci' ? 'orta' : 'ust');
-    const list = pick.map((x) => ({ ...x, section: sectionOf(x.est.band) }));
+    let list = pick.map((x) => ({ ...x, section: sectionOf(x.est.band) }));
+    // Üst / orta / alt düzeni her listede olur. Puanına göre gerçek güvence yoksa bölümler adayın kendi seçenekleri içinde
+    // görece kurulur: en altta yerleşme olasılığı en yüksek (beklenen tabanı puanına en yakın) kadrolar, ortada sonrakiler, üstte en zorlar.
+    const relative = list.length >= 3 && !list.some((x) => x.est.band === 'guvence');
+    if (relative) {
+        const n = list.length, nAlt = Math.max(1, Math.round(n * 0.3)), nUst = Math.max(1, Math.round(n * 0.3));
+        list = list.map((x, i) => ({ ...x, section: i < nUst ? 'ust' : i >= n - nAlt ? 'garanti' : 'orta' }));
+    }
     // Yedek: listeye girmeyen en yüksek olasılıklı kadrolar (şehir öncelikliyse yalnız seçilen şehirler)
     const rest = (prio === 'yer' && !wantAll ? local : all).filter((x) => !pick.includes(x)).sort(byP);
     const reserve = rest.slice(0, (_d = opts.reserve) !== null && _d !== void 0 ? _d : 5).map((x) => ({ ...x, section: sectionOf(x.est.band) }));
@@ -197,7 +214,7 @@ const buildPortfolio = (pool, me, view, opts) => {
         warnings.push('HIGH_UNPLACED_RISK');
     if (list.length < Math.min(10, max))
         warnings.push('FEW_CANDIDATES');
-    return { list, reserve, placeProb, counts, warnings };
+    return { list, reserve, placeProb, counts, warnings, relative };
 };
 exports.buildPortfolio = buildPortfolio;
 
@@ -417,6 +434,7 @@ exports.buildPortfolio = buildPortfolio;
   const TIER = { uzak: ['Uzak', 'danger'], hedef: ['Hedef', 'danger'], gercekci: ['Gerçekçi', 'check'], guvence: ['Güvence', 'ok'], veri: ['Yeni kadro', ''] };
   const pct = (p) => (p == null ? '' : p < 0.01 ? '%1\'den az' : p > 0.99 ? '%99+' : '%' + Math.round(p * 100));
   const SECTION = { ust: 'Üst sıralar · iddialı tercihler (tutarsa daha iyi kadro)', orta: 'Orta · gerçekçi tercihler', garanti: 'Garanti · güvence tercihleri (açıkta kalmamak için)' };
+  const SECTION_REL = { ust: 'Üst · en zor tercihler (gelme ihtimali en düşük)', orta: 'Orta · ihtimali daha yüksek tercihler', garanti: 'Alt · sana en yakın, en olası tercihler (puanına göre yine de güvence değil)' };
   const baseCell = (r) => (r.base != null ? `${fmt(r.base)}${r.term ? `<br><span class="sub">${esc(r.term)}</span>` : ''}` : r.est?.mu != null ? `≈${fmt(r.est.mu)}<br><span class="sub">unvan tahmini</span>` : '—');
   const chanceCell = (r) => { const [lab, tone] = TIER[r.tier] || TIER.veri; return `<span class="t-tag ${tone}">${lab}</span>${r.est ? `<br><span class="sub">${pct(r.est.p)}</span>` : ''}`; };
 
@@ -455,7 +473,7 @@ exports.buildPortfolio = buildPortfolio;
     const tag = (x) => Object.assign(x.item, { outside: x.outside, section: x.section });
     const list = P.list.map(tag);
     const reserve = P.reserve.map((x) => ({ ...x.item, outside: x.outside, section: x.section }));
-    return { list, reserve, total: local.length, outside: list.filter((r) => r.outside).length, ranked: true, placeProb: P.placeProb, warnings: P.warnings, counts: P.counts };
+    return { me, list, reserve, total: local.length, outside: list.filter((r) => r.outside).length, ranked: true, placeProb: P.placeProb, warnings: P.warnings, counts: P.counts, relative: P.relative };
   }
 
   // ---------------------------------------------------------------- rapor
@@ -489,7 +507,9 @@ exports.buildPortfolio = buildPortfolio;
   const riskBlock = (S) => {
     const w = S.warnings || [];
     if (!S.ranked && !(S.placeProb < 0.5)) return '';
-    if (w.includes('HIGH_UNPLACED_RISK') || (!S.ranked && S.placeProb < 0.5)) return `<div class="r-risk"><b>Açıkta kalma riskin yüksek (yerleşme olasılığı yaklaşık ${pct(S.placeProb)}).</b> Puanın, sana uygun kadroların beklenen tabanlarının altında; bu dönem hiçbir sıralama güvence oluşturamaz. Liste yine de yerleşme olasılığı en yüksek kadrolarla kuruldu. Yapabileceklerin:<ol><li>Başka KPSS puan türün varsa (ör. lisans mezunuysan P94 ya da P93) bize yaz; o kadroları da ekleyelim.</li><li>Kurumların kendi sözleşmeli ve geçici personel ilanlarını takip et; bir kısmı daha düşük KPSS puanı ister ya da KPSS istemez (MemurOl uygulamasında İlanlar).</li><li>Şehir seçtiysen şehirlerini genişlet.</li><li>Bir sonraki KPSS'de puanını yükseltmek en kalıcı çözümdür.</li></ol></div>`;
+    const mus = (S.list || []).map((r) => r.est?.mu).filter((x) => x != null);
+    const near = mus.length ? Math.min(...mus) : null;
+    if (w.includes('HIGH_UNPLACED_RISK') || (!S.ranked && S.placeProb < 0.5)) return `<div class="r-risk"><b>Açıkta kalma riskin yüksek (yerleşme olasılığı yaklaşık ${pct(S.placeProb)}).</b> Puanın, sana uygun kadroların beklenen tabanlarının altında${near != null ? ` (sana uygun kadrolar içinde beklenen tabanı en düşük olan ≈${fmt(near)}, senin puanın ${fmt(S.me)})` : ''}; bu dönem puanının yettiği kesin bir kadro yok. Liste yine de üst / orta / alt düzeninde kuruldu: en altta sana en yakın, en olası kadrolar var; yedekler de olasılığı en yüksek kadrolardan. Yapabileceklerin:<ol><li>Başka KPSS puan türün varsa (ör. lisans mezunuysan P94 ya da P93) bize yaz; o kadroları da ekleyelim.</li><li>Kurumların kendi sözleşmeli ve geçici personel ilanlarını takip et; bir kısmı daha düşük KPSS puanı ister ya da KPSS istemez (MemurOl uygulamasında İlanlar).</li><li>Şehir seçtiysen şehirlerini genişlet.</li><li>Bir sonraki KPSS'de puanını yükseltmek en kalıcı çözümdür.</li></ol></div>`;
     if (w.includes('NO_SAFE_ANCHOR')) return `<div class="r-risk warn"><b>Listende güvence kadrosu az.</b> Yerleşme olasılığın yaklaşık ${pct(S.placeProb)}. Puanına göre güvence sayılabilecek kadro sayısı sınırlı; liste olasılığı en yüksek kadrolarla tamamlandı.${w.includes('FEW_CANDIDATES') ? ' Seçtiğin şehirlerde az kadro var; şehirlerini genişletirsen olasılığın artar.' : ''}</div>`;
     if (w.includes('FEW_CANDIDATES')) return `<div class="r-risk warn"><b>Seçtiğin şehirlerde sana uygun az kadro var.</b> 30 tercih hakkının tamamını kullanamıyorsun; şehirlerini genişletirsen yerleşme olasılığın artar.</div>`;
     return '';
@@ -502,10 +522,10 @@ exports.buildPortfolio = buildPortfolio;
     const infos = [...new Set(S.list.flatMap((r) => (r.qualification_codes || []).filter((c) => OZEL.KURUM[c]?.[0] === 'i')))].sort();
     const date = new Date().toLocaleDateString('tr-TR', { day: 'numeric', month: 'long', year: 'numeric' });
     const cityTxt = f.cities.length ? f.cities.map((c) => c.replace(/^./, (x) => x.toLocaleUpperCase('tr'))).join(', ') : 'Tüm Türkiye';
-    const groupSections = S.ranked && !(f.prio === 'yer' && f.cities.length) && !(S.warnings || []).includes('HIGH_UNPLACED_RISK');
+    const groupSections = S.ranked && !(f.prio === 'yer' && f.cities.length);
     let lastSec = '';
     const rows = S.list.map((r, i) => {
-      const head = groupSections && r.section && r.section !== lastSec ? `<tr class="r-sec"><td colspan="8">${SECTION[r.section]}</td></tr>` : '';
+      const head = groupSections && r.section && r.section !== lastSec ? `<tr class="r-sec"><td colspan="8">${(S.relative ? SECTION_REL : SECTION)[r.section]}</td></tr>` : '';
       lastSec = r.section || lastSec;
       return `${head}<tr>
         <td class="n">${S.ranked ? i + 1 : ''}</td>

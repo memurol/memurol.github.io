@@ -144,6 +144,16 @@ const buildPortfolio = (pool, me, view, opts) => {
         }
     } };
     const band = (arr, b) => arr.filter((x) => x.est.band === b);
+    // Boş hakları doldururken neredeyse hiç şansı olmayan (%2'nin altı) kadrolarla liste şişirilmez:
+    // en çok 2 "hayal" tercihi; adayın hiç gerçekçi seçeneği yoksa sadece beklenen tabanı puanına en yakın 12 kadro.
+    const HOPELESS = 0.02;
+    const fill = (arr, n) => {
+        const sorted = [...arr].sort(byP);
+        take(sorted.filter((x) => x.est.p >= HOPELESS), n);
+        const real = pick.some((x) => x.est.p >= HOPELESS);
+        const used = pick.filter((x) => x.est.p < HOPELESS).length;
+        take(sorted.filter((x) => x.est.p < HOPELESS), Math.min(max - pick.length, Math.max(0, (real ? 2 : 12) - used)));
+    };
     const build = (src) => {
         const safe = band(src, 'guvence').sort(byP);
         const safeAnchors = safe.slice(0, 3); // en güvenli 3: listenin en altı
@@ -155,7 +165,7 @@ const buildPortfolio = (pool, me, view, opts) => {
         take(safeAnchors, 3);
         take(safeNear, safeQuota - 3);
         // Boş hak kalmasın: en yüksek olasılıklı kalanlarla tamamla
-        take([...src].sort(byP), max - pick.length);
+        fill(src, max - pick.length);
     };
     build(local);
     const warnings = [];
@@ -174,7 +184,7 @@ const buildPortfolio = (pool, me, view, opts) => {
         }
         if (pick.length < max) {
             const before = pick.length;
-            take(outside, max - pick.length);
+            fill(outside, max - pick.length);
             if (pick.length > before && !warnings.includes('OUTSIDE_ADDED'))
                 warnings.push('OUTSIDE_ADDED');
         }
@@ -183,7 +193,14 @@ const buildPortfolio = (pool, me, view, opts) => {
     // Şehir öncelikli: önce adayın şehir sırası, şehir içinde zordan kolaya.
     pick.sort(prio === 'yer' && !wantAll ? (a, b) => cityRank(a.item) - cityRank(b.item) || (0, exports.compareForList)(a.est, b.est) : (a, b) => (0, exports.compareForList)(a.est, b.est));
     const sectionOf = (b) => (b === 'guvence' ? 'garanti' : b === 'gercekci' ? 'orta' : 'ust');
-    const list = pick.map((x) => ({ ...x, section: sectionOf(x.est.band) }));
+    let list = pick.map((x) => ({ ...x, section: sectionOf(x.est.band) }));
+    // Üst / orta / alt düzeni her listede olur. Puanına göre gerçek güvence yoksa bölümler adayın kendi seçenekleri içinde
+    // görece kurulur: en altta yerleşme olasılığı en yüksek (beklenen tabanı puanına en yakın) kadrolar, ortada sonrakiler, üstte en zorlar.
+    const relative = list.length >= 3 && !list.some((x) => x.est.band === 'guvence');
+    if (relative) {
+        const n = list.length, nAlt = Math.max(1, Math.round(n * 0.3)), nUst = Math.max(1, Math.round(n * 0.3));
+        list = list.map((x, i) => ({ ...x, section: i < nUst ? 'ust' : i >= n - nAlt ? 'garanti' : 'orta' }));
+    }
     // Yedek: listeye girmeyen en yüksek olasılıklı kadrolar (şehir öncelikliyse yalnız seçilen şehirler)
     const rest = (prio === 'yer' && !wantAll ? local : all).filter((x) => !pick.includes(x)).sort(byP);
     const reserve = rest.slice(0, (_d = opts.reserve) !== null && _d !== void 0 ? _d : 5).map((x) => ({ ...x, section: sectionOf(x.est.band) }));
@@ -196,7 +213,7 @@ const buildPortfolio = (pool, me, view, opts) => {
         warnings.push('HIGH_UNPLACED_RISK');
     if (list.length < Math.min(10, max))
         warnings.push('FEW_CANDIDATES');
-    return { list, reserve, placeProb, counts, warnings };
+    return { list, reserve, placeProb, counts, warnings, relative };
 };
 exports.buildPortfolio = buildPortfolio;
 
