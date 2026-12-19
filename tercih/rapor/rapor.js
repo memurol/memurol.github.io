@@ -160,12 +160,15 @@ window.MO_VERIFY={"kty":"EC","x":"rrdXzIAjR39CumS51jMYBSTAROfleanrNi46HMRzglE","
   }
 
   // ---------------------------------------------------------------- atama mantığı (atama.ts)
-  const ALIAS = { 'veteriner hekimliği': ['veteriner', 'veterinerlik'], veteriner: ['veteriner hekimliği'], paramedik: ['ilk ve acil yardım'], 'ilk ve acil yardım': ['paramedik'], 'iş makineleri operatörlüğü': ['iş makineleri'], 'siyaset bilimi ve kamu yönetimi': ['kamu yönetimi ve siyaset bilimi'], 'kamu yönetimi ve siyaset bilimi': ['siyaset bilimi ve kamu yönetimi'], veterinerlik: ['veteriner sağlık'], 'anadolu imam hatip lisesi': ['imam hatip', 'anadolu imam hatip lisesi programı', 'imam hatip lisesi programı'], 'raylı sistemler elektrik ve elektronik': ['raylı sistemler elektrik ve elektronik teknolojisi', 'raylı sistemler elektrik elektronik teknolojisi'] };
+  const ALIAS = { 'veteriner hekimliği': ['veteriner', 'veterinerlik'], veteriner: ['veteriner hekimliği'], paramedik: ['ilk ve acil yardım'], 'ilk ve acil yardım': ['paramedik'], 'iş makineleri operatörlüğü': ['iş makineleri'], 'siyaset bilimi ve kamu yönetimi': ['kamu yönetimi ve siyaset bilimi'], 'kamu yönetimi ve siyaset bilimi': ['siyaset bilimi ve kamu yönetimi'], veterinerlik: ['veteriner sağlık'], 'anadolu imam hatip lisesi': ['imam hatip', 'anadolu imam hatip lisesi programı', 'imam hatip lisesi programı'], 'raylı sistemler elektrik ve elektronik': ['raylı sistemler elektrik ve elektronik teknolojisi', 'raylı sistemler elektrik elektronik teknolojisi'], 'bilgisayarlı muhasebe ve vergi uygulama': ['bilgisayarlı muhasebe ve vergi uygulamaları'], 'ingiliz dili ve amerikan külltürü': ['ingiliz dili ve amerikan kültürü'], 'fotoğraf ve grafik sanatlar': ['fotograf ve grafik sanatlar'], 'ekonomi yönetim bilimleri programları': ['ekonomi yönetim bilimleri'], 'adalet meslek yüksekokulu': ['adalet meslek yüksekokulundan'], 'patoloji laboratuvar': ['pataloji laboratuar'] };
   const cleanClause = (s) =>
     String(s || '')
       .toLocaleLowerCase('tr').replace(/â/g, 'a').replace(/î/g, 'i').replace(/û/g, 'u')
       .replace(/\([^)]*\)/g, ' ')
       .replace(/ortaöğretim kurumlarının\s+/g, '')
+      // Adında virgül olan resmî program adları (ör. "İşletme, Muhasebe ve Ticaret Öğretmenliği") virgülden bölünmesin
+      .replace(/petrol\-gaz boru hatlarının ve depolarının projelendirilmesi\s*,\s*inşaası ve işletilmesi|şehir mühendisliği\s*,\s*şehir geliştirme ve yönetimi|moleküler biyoloji\s*,\s*genetik ve biyomühendislik|uluslararası ticaret\s*,\s*lojistik ve işletmecilik|doğalgaz\s*,\s*ısıtma ve sıhhi tesisat teknolojisi|elektrik enerjisi üretim\s*,\s*iletim ve dağıtımı|ingilizce\s*,\s*fransızca mütercim ve tercümanlık|antep fıstığı\s*,\s*tarımı ve işleme teknolojisi|binicilik\s*,\s*at bakıcılığı ve yetiştiriciliği|dezenfeksiyon\s*,\s*sterilizasyon ve antisepsi|halı\s*,\s*kilim ve geleneksel kumaş desenleri|işletme\s*,\s*muhasebe ve ticaret öğretmenliği|opera\s*,\s*koro ve popüler müzik şarkıcılığı|otomasyon\s*,\s*bilgi ve kontrol mühendisliği|turizm\s*,\s*konaklama ve otel işletmeciliği|eğitim yönetimi\s*,\s*teftişi ve planlaması|ticaret\s*,\s*turizm ve hizmetler ekonomisi|halı\s*,\s*kilim ve eski kumaş desenleri|finans\s*,\s*bankacılık ve sigortacılık|çiçek\s*,\s*örgü ve dokuma öğretmenliği|çiçek\s*,\s*örgü\s*,\s*dokuma öğretmenliği|biyoloji\-ekoloji\s*,\s*çevre koruma|makine\s*,\s*resim ve konstrüksiyon|radyo\s*,\s*sinema ve televizyon|radyo\s*,\s*televizyon ve sinema|seramik\s*,\s*cam ve çinicilik|piyano\s*,\s*arp ve gitar|radyo\s*,\s*tv ve sinema|piyano\s*,\s*arp\s*,\s*gitar/g, (m) => m.replace(/\s*,\s*/g, ' '))
+      .replace(/\s+(?:ön\s?lisans|lisans|yüksek\s?lisans)\s+programlar\S*\s+birinden(?:\s+mezun olmak)?\.?/g, '|')
       .replace(/\s+(?:ön\s?lisans|lisans|yüksek\s?lisans)\s*(?:programlarının birinden|programından|bölümlerinin birinden|bölümünden|alanında|dalında)?\s*(?:mezun olmak|yapmış olmak)?\.?/g, '|')
       .replace(/\s+alanı(?:nın)?(?:\s+ve\s+dalları(?:nın|ndan)?|\s+[^,;]+?\s+dalı(?:nın(?:\s+birinden)?|ndan))?(?:\s+mezun olmak)?\.?/g, '|')
       .replace(/\s+alanından(?:\s+ve\s+dallarından)?(?:\s+mezun olmak)?\.?/g, '|')
@@ -173,23 +176,34 @@ window.MO_VERIFY={"kty":"EC","x":"rrdXzIAjR39CumS51jMYBSTAROfleanrNi46HMRzglE","
       .replace(/,|;|\s+veya\s+|\s+ya da\s+/g, '|')
       .replace(/[^a-zçğıöşüâîû0-9|]+/g, ' ')
       .split('|')
-      .map((p) => p.trim())
+      .map((p) => p.trim().replace(/^(?:veya|ya da)\s+/, ''))
       .filter(Boolean)
       .join('|');
+  // Lise kodları alan/dal bazında (kılavuz 2026/2): [alan, dal?]; dal yoksa alanın bütün dalları; '@x' = adı x içeren okul türü
+  const LISE = {"2009":[["Bahçecilik"],["Tarım Teknolojileri"],["Tarım"]],"2011":[["Bilişim Teknolojileri"]],"2013":[["Biyomedikal Cihaz Teknolojileri"]],"2023":[["Elektrik-Elektronik Teknolojisi"],["Endüstriyel Otomasyon Teknolojileri","Endüstriyel Elektronik"],["Endüstriyel Otomasyon Teknolojileri","Endüstriyel Kontrol"]],"2027":[["Endüstriyel Otomasyon Teknolojileri"],["Elektrik-Elektronik Teknolojisi","Otomatik Kumanda"],["Tekstil Teknolojisi","Tekstil Mekatroniği"]],"2043":[["Hasta ve Yaşlı Hizmetleri"]],"2047":[["Hayvan Sağlığı","Veteriner Sağlık"],["Hayvan Yetiştiriciliği ve Sağlığı","Veteriner Sağlık"],["Hayvan Yetiştiriciliği ve Sağlığı","Hayvan Yetiştiriciliği ve Sağlığı"]],"2049":[["İmam Hatip"],["@imam hatip"],["@hatip lisesi"],["@aihl"]],"2051":[["İnşaat Teknolojisi"],["Ahşap Teknolojisi","Ahşap Yapı (Doğramacılık)"]],"2053":[["Kimya Teknolojisi"]],"2055":[["Konaklama ve Seyahat Hizmetleri"],["Konaklama Hizmetleri","Konaklama Hizmetleri"],["Yiyecek İçecek Hizmetleri","Turizm Endüstrisi Servis Hizmetleri"]],"2061":[["Makine Teknolojisi"],["Makine ve Tasarım Teknolojisi"]],"2063":[["Matbaa Teknolojisi"],["Gazetecilik","Gazetecilik / Masaüstü Yayıncılık"]],"2065":[["Metal Teknolojisi"]],"2071":[["Ahşap Teknolojisi"],["Mobilya ve İç Mekan Tasarımı"],["Sanat ve Tasarım","İç Mekan Dekorasyon"]],"2086":[["Raylı Sistemler Teknolojisi","Raylı Sistemler Makine"],["Raylı Sistemler Teknolojisi","Raylı Sistemler Elektrik-Elektronik"],["Raylı Sistemler Teknolojisi","Raylı Sistemler Mekatronik"],["Raylı Sistemler Teknolojisi","Raylı Sistem Araçları"]],"2111":[["Tesisat Teknolojisi ve İklimlendirme"]],"2112":[["Tesisat Teknolojisi"]],"2117":[["Yiyecek İçecek Hizmetleri"],["Aile ve Tüketici Hizmetleri","Beslenme ve Ev Yönetimi"],["Aile ve Tüketici Hizmetleri","Ev Ekonomisi"],["Konaklama ve Seyahat Hizmetleri","Turizm / Otelcilik ve Turizm"]],"2119":[["Yenilenebilir Enerji Teknolojileri"]],"2125":[["Hemşirelik-Ebelik-Sağlık Memurluğu","Ebelik-Hemşirelik"],["Hemşirelik-Ebelik-Sağlık Memurluğu","Hemşirelik"],["Hemşirelik-Ebelik-Sağlık Memurluğu","Sağlık Memurluğu"]]};
+  const LISE_ALIAS = { 'elektrik elektronik': 'elektrik elektronik teknolojisi', 'büro yönetimi': 'büro yönetimi ve yönetici asistanlığı' };
+  const nk = (s) => String(s || '').toLocaleLowerCase('tr').replace(/â/g, 'a').replace(/î/g, 'i').replace(/û/g, 'u').replace(/\([^)]*\)/g, ' ').replace(/[^a-zçğıöşü0-9]+/g, ' ').trim();
+  const liseFits = (rule, program) => {
+    const [a, d] = String(program).split(/\s+-\s+/);
+    const pa = LISE_ALIAS[nk(a)] || nk(a), pd = d ? nk(d) : '', full = nk(program);
+    return rule.some(([ra, rd]) => (ra[0] === '@' ? full.includes(ra.slice(1)) : nk(ra) === pa && (!rd || !pd || nk(rd) === pd)));
+  };
   const programFits = (codes, program, dict, eduLevel) => {
     const grad = codes.filter((x) => /^5\d{3}$/.test(x));
     const edu = codes.filter((x) => /^[234]\d{3}$/.test(x));
     if (grad.length && eduLevel && eduLevel !== 'Yüksek lisans') return false;
-    const base = cleanClause(program);
+    const base = cleanClause(String(program).split(/\s+-\s+/)[0]);
     if (!edu.length && !grad.length) {
       if (codes.some((c) => /sağlık fizikçisi/i.test(dict[c] ?? ''))) return /fizik/.test(base);
       return true;
     }
     if (edu.some((x) => /^[234]001$/.test(x))) return true;
     if (!base) return false;
-    const targets = [base, ...(ALIAS[base] || [])];
+    const names = String(program).split(/\s+\/\s+/).map((p) => cleanClause(p.split(/\s+-\s+/)[0])).filter(Boolean);
+    const targets = [...new Set(names.flatMap((b) => [b, ...(ALIAS[b] || [])]))];
     const check = [...edu, ...(eduLevel === 'Yüksek lisans' ? grad : [])];
     return check.some((x) => {
+      if (LISE[x]) return liseFits(LISE[x], program);
       const hay = `|${cleanClause(dict[x] ?? '')}|`;
       return targets.some((t) => hay.includes(`|${t}|`));
     });
