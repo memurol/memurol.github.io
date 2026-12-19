@@ -160,7 +160,7 @@
       q: 'Senin için hangisi daha önemli?', hint: 'Listendeki 30 kadroyu buna göre seçer ve sıralarız.',
       render: () => `<div class="t-opts">${[
         ['yerles', 'Bir yere yerleşmek', 'Şehir fark etmez; yerleşme şansı en yüksek kadrolar'],
-        ['denge', 'Dengeli', 'Çoğu güvenli tercih, birkaç da iddialı kadro'],
+        ['denge', 'Dengeli', 'Önce seçtiğin şehirler; yetmezse şehir dışından güvenli kadro'],
         ['yer', 'İstediğim şehir', 'Sadece seçtiğim şehirler, seçtiğim sırayla'],
       ].map(([v, t, s]) => opt(t, st.priority === v, s, v)).join('')}</div>
       <label class="t-label" for="nm">Adın (raporda kullanılır)</label><input class="t-field" id="nm" autocomplete="given-name" placeholder="ör. Ayşe" value="${esc(st.name)}">`,
@@ -415,7 +415,7 @@
     }
     if (st.priority === 'yer') why.push('Seçtiğin şehirler, senin sıranla; her şehirde zordan kolaya');
     else if (st.priority === 'yerles') why.push('Puan, kontenjan ve geçmiş veriye göre yerleşme şansı en yüksek 30 kadro');
-    else why.push('Çoğu güvenli, birkaçı iddialı: dengeli liste');
+    else why.push('Yerleşme şansı en yüksek 30 kadro; önce seçtiğin şehirler');
     why.push('Listenin dışında 5 yedek tercih');
     return { id: 'premium', badge: 'Sana en uygun', why };
   }
