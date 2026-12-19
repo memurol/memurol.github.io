@@ -97,11 +97,11 @@ exports.estimate = estimate;
  * n / (1 + (n − 1)·rho) kadar kabul edilir; en güvenli tek tercihin olasılığının altına inmez.
  */
 /**
- * Liste sırası: önce olasılık bandı (uzak → hedef → gerçekçi → güvence), band içinde beklenen taban yüksekten düşüğe.
- * Beklenen taban kadronun "zorluğu"dur; band önce geldiği için etiketler sırayla her zaman tutarlı kalır.
+ * Liste sırası: yerleşme olasılığı en düşük olan en üstte, en yüksek olan en altta (etiketler de sırayla tutarlı kalır).
  */
 const BAND_RANK = { uzak: 0, hedef: 1, gercekci: 2, guvence: 3 };
-const compareForList = (a, b) => { var _a, _b; return BAND_RANK[a.band] - BAND_RANK[b.band] || ((_a = b.mu) !== null && _a !== void 0 ? _a : -1) - ((_b = a.mu) !== null && _b !== void 0 ? _b : -1) || a.z - b.z; };
+// Olasılık yukarıdan aşağı artar (yüzde olarak); aynı yüzdede beklenen tabanı yüksek olan üstte.
+const compareForList = (a, b) => { var _a, _b; return BAND_RANK[a.band] - BAND_RANK[b.band] || Math.round(a.p * 100) - Math.round(b.p * 100) || ((_a = b.mu) !== null && _a !== void 0 ? _a : -1) - ((_b = a.mu) !== null && _b !== void 0 ? _b : -1) || a.z - b.z; };
 exports.compareForList = compareForList;
 const placementProbability = (ps, rho = 0.5) => {
     if (!ps.length)
@@ -133,7 +133,8 @@ const buildPortfolio = (pool, me, view, opts) => {
     const local = all.filter((x) => !x.outside);
     const outside = all.filter((x) => x.outside).sort(byP);
     // Katman hedefleri (yeterli aday varsa): üst / orta / garanti
-    const plan = prio === 'yerles' ? { ust: 4, orta: 10, minSafe: 8 } : prio === 'yer' ? { ust: 7, orta: 11, minSafe: 4 } : { ust: 7, orta: 11, minSafe: 5 };
+    // Üstte yalnız 2-3 iddialı tercih; listenin çoğu yerleşme olasılığı yüksek kadrolar (gerçekçi + güvence).
+    const plan = prio === 'yerles' ? { ust: 2, orta: 10, minSafe: 10 } : prio === 'yer' ? { ust: 3, orta: 11, minSafe: 6 } : { ust: 3, orta: 10, minSafe: 8 };
     const pick = [];
     const has = (x) => pick.includes(x);
     const take = (arr, n) => { for (const x of arr) {
@@ -145,16 +146,8 @@ const buildPortfolio = (pool, me, view, opts) => {
         }
     } };
     const band = (arr, b) => arr.filter((x) => x.est.band === b);
-    // Boş hakları doldururken neredeyse hiç şansı olmayan (%2'nin altı) kadrolarla liste şişirilmez:
-    // en çok 2 "hayal" tercihi; adayın hiç gerçekçi seçeneği yoksa sadece beklenen tabanı puanına en yakın 12 kadro.
-    const HOPELESS = 0.02;
-    const fill = (arr, n) => {
-        const sorted = [...arr].sort(byP);
-        take(sorted.filter((x) => x.est.p >= HOPELESS), n);
-        const real = pick.some((x) => x.est.p >= HOPELESS);
-        const used = pick.filter((x) => x.est.p < HOPELESS).length;
-        take(sorted.filter((x) => x.est.p < HOPELESS), Math.min(max - pick.length, Math.max(0, (real ? 2 : 12) - used)));
-    };
+    // Boş hak kalmaz: kalan haklar, listeye girmemiş en yüksek olasılıklı kadrolarla doldurulur
+    const fill = (arr, n) => take([...arr].sort(byP), n);
     const build = (src) => {
         const safe = band(src, 'guvence').sort(byP);
         const safeAnchors = safe.slice(0, 3); // en güvenli 3: listenin en altı
@@ -197,10 +190,15 @@ const buildPortfolio = (pool, me, view, opts) => {
     let list = pick.map((x) => ({ ...x, section: sectionOf(x.est.band) }));
     // Üst / orta / alt düzeni her listede olur. Puanına göre gerçek güvence yoksa bölümler adayın kendi seçenekleri içinde
     // görece kurulur: en altta yerleşme olasılığı en yüksek (beklenen tabanı puanına en yakın) kadrolar, ortada sonrakiler, üstte en zorlar.
-    const relative = list.length >= 3 && !list.some((x) => x.est.band === 'guvence');
-    if (relative) {
-        const n = list.length, nAlt = Math.max(1, Math.round(n * 0.3)), nUst = Math.max(1, Math.round(n * 0.3));
-        list = list.map((x, i) => ({ ...x, section: i < nUst ? 'ust' : i >= n - nAlt ? 'garanti' : 'orta' }));
+    // Bölümler sıradaki yere göre: üstte plan.ust kadar iddialı tercih, en altta güvenceler (en az 3 güvence yoksa
+    // adayın kendi seçenekleri içinde en olası %30), arada orta. Güvence yoksa bölümler görecedir (relative).
+    const nSafe = list.filter((x) => x.est.band === 'guvence').length;
+    const relative = list.length >= 3 && nSafe < 3;
+    if (list.length >= 3) {
+        const n = list.length;
+        const nUst = Math.min(plan.ust, Math.max(1, n - 2));
+        const nAlt = relative ? Math.max(1, Math.round(n * 0.3)) : nSafe;
+        list = list.map((x, i) => ({ ...x, section: i < nUst && x.est.band !== 'guvence' ? 'ust' : i >= n - nAlt ? 'garanti' : 'orta' }));
     }
     // Yedek: listeye girmeyen en yüksek olasılıklı kadrolar (şehir öncelikliyse yalnız seçilen şehirler)
     const rest = (prio === 'yer' && !wantAll ? local : all).filter((x) => !pick.includes(x)).sort(byP);
@@ -441,9 +439,9 @@ exports.buildPortfolio = buildPortfolio;
   let removed = new Set(), last = null;
 
   const PRIO_NOTE = {
-    yerles: 'Önceliğin bir yere yerleşmek. Her kadronun yerleşme olasılığını puanın, beklenen taban, kontenjan ve verinin güvenilirliğiyle hesapladık. Listenin üstünde tutarsa daha iyi olan iddialı kadrolar, ortasında gerçekçi kadrolar, en altında açıkta kalmamak için güvenceler var.',
+    yerles: 'Önceliğin bir yere yerleşmek. Her kadronun yerleşme olasılığını puanın, beklenen taban, kontenjan ve verinin güvenilirliğiyle hesapladık. En üstte tutarsa daha iyi olan 2 iddialı kadro var; listenin geri kalanı yerleşme olasılığı yüksek kadrolar ve aşağı indikçe olasılık artıyor, en altta en güvenliler var. Yedekler de olasılığı en yüksek kadrolardan.',
     yer: 'Önceliğin istediğin şehirler olduğu için yalnızca o şehirlerdeki kadroları aldık ve senin şehir sıranla dizdik; her şehrin içinde zordan kolaya sıraladık.',
-    denge: 'Listenin çoğu yerleşme olasılığın yüksek kadrolar; birkaç tercih de puanına yakın, iddialı kadrolara ayrıldı. Üstte iddialı, ortada gerçekçi, en altta güvence kadrolar var.',
+    denge: 'En üstte 3 iddialı kadro var; listenin geri kalanı yerleşme olasılığı yüksek kadrolar ve aşağı indikçe olasılık artıyor, en altta en güvenliler var.',
   };
   function select(D, f) {
     const me = num(f.score);
@@ -559,7 +557,7 @@ exports.buildPortfolio = buildPortfolio;
         ${S.placeProb != null ? `<div class="${S.placeProb >= 0.8 ? 'ok' : S.placeProb >= 0.5 ? 'check' : 'danger'}"><b>${pct(S.placeProb)}</b><span>listenle yaklaşık yerleşme olasılığı</span></div>` : ''}
       </div>
       ${riskBlock(S)}
-      ${S.ranked ? `<p class="r-note"><b>Bu liste AİS'e bu sırayla girilmek üzere hazırlandı.</b> ${(S.warnings || []).includes('HIGH_UNPLACED_RISK') ? 'Puanına uygun güvence kadro olmadığı için liste, beklenen tabanı puanına en yakın (yerleşme olasılığı en yüksek) kadrolarla kuruldu; taban yüksekten düşüğe sıralı, en altta tabanı en düşük olanlar var.' : PRIO_NOTE[f.prio] || PRIO_NOTE.denge} Yerleştirme, puanının yettiği ilk tercihte durur.${S.outside ? ` Seçtiğin şehirlerde yeterli güvenli kadro olmadığı için ${S.outside} şehir dışı kadro eklendi (yerleşme önceliğin gereği); istemezsen × ile çıkar, yerine yedek gelir.` : ''}</p>`
+      ${S.ranked ? `<p class="r-note"><b>Bu liste AİS'e bu sırayla girilmek üzere hazırlandı.</b> ${(S.warnings || []).includes('HIGH_UNPLACED_RISK') ? 'Puanına uygun güvence kadro olmadığı için liste, beklenen tabanı puanına en yakın (yerleşme olasılığı en yüksek) kadrolarla kuruldu (30 hakkın tamamı); yerleşme olasılığı yukarıdan aşağı artıyor, en altta sana en yakın kadrolar var.' : PRIO_NOTE[f.prio] || PRIO_NOTE.denge} Yerleştirme, puanının yettiği ilk tercihte durur.${S.outside ? ` Seçtiğin şehirlerde yeterli güvenli kadro olmadığı için ${S.outside} şehir dışı kadro eklendi (yerleşme önceliğin gereği); istemezsen × ile çıkar, yerine yedek gelir.` : ''}</p>`
       : `<p class="r-note">Bölümüne ve puan türüne uyan kadrolar şansına göre gruplandı. Listeni kurarken zor kadroları üste, güvence kadrolarını alta koy.</p>`}
       <table class="r-list">
         <thead><tr><th>${S.ranked ? 'Sıra' : ''}</th><th>Kadro kodu<span class="no-print sub"><br>dokun, kopyalanır</span></th><th>Kadro</th><th>İl</th><th>Kont.</th><th>Geçmiş taban</th><th>Şans</th><th class="no-print"></th></tr></thead>
