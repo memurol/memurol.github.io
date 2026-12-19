@@ -15,7 +15,7 @@
 
   // ------------------------------------------------------------------ durum
   const KEY = 'mo_tercih_v1';
-  const st = Object.assign({ step: 0, edu: '', program: '', score: '', cities: [], priority: '', name: '', plan: 'premium', code: '', gender: '', lic: [], noLic: false, yds: '', docs: [], docsSet: false }, JSON.parse(localStorage.getItem(KEY) || '{}'));
+  const st = Object.assign({ step: 0, edu: '', program: '', score: '', cities: [], priority: '', name: '', plan: 'premium', code: '', gender: '', lic: [], noLic: false, yds: '', docs: [], docsSet: false, x94: '', x94prog: '', x93: '', x93prog: '' }, JSON.parse(localStorage.getItem(KEY) || '{}'));
   if (!st.code) st.code = 'MO-' + Math.random().toString(36).slice(2, 6).toUpperCase();
   const save = () => localStorage.setItem(KEY, JSON.stringify(st));
 
@@ -95,9 +95,17 @@
     },
     {
       q: () => `KPSS ${SCORE[st.edu] || 'P3'} puanın kaç?`, hint: 'Sonuç belgendeki puanı yaz. Virgüllü yazabilirsin.',
-      render: () => `<input class="t-field" id="score" inputmode="decimal" placeholder="ör. 78,45" value="${esc(st.score)}">`,
-      bind: (el) => { const i = $('#score', el); i.oninput = () => { st.score = i.value.trim(); save(); }; setTimeout(() => i.focus(), 50); },
-      ok: () => { const v = num(st.score); return (v >= 40 && v <= 100) || 'Puanını 40 ile 100 arasında yaz.'; },
+      render: () => `<input class="t-field" id="score" inputmode="decimal" placeholder="ör. 78,45" value="${esc(st.score)}">${extraScoreHtml()}`,
+      bind: (el) => {
+        const i = $('#score', el); i.oninput = () => { st.score = i.value.trim(); save(); }; setTimeout(() => i.focus(), 50);
+        el.querySelectorAll('[data-x]').forEach((x) => (x.oninput = () => { st[x.dataset.x] = x.value.trim(); save(); }));
+      },
+      ok: () => {
+        const v = num(st.score); if (!(v >= 40 && v <= 100)) return 'Puanını 40 ile 100 arasında yaz.';
+        for (const [k, l] of [['x94', 'P94'], ['x93', 'P93']]) if (st[k] && !(num(st[k]) >= 40 && num(st[k]) <= 100)) return `${l} puanını 40 ile 100 arasında yaz ya da boş bırak.`;
+        if (st.x93 && st.x93prog.length < 2) return 'P93 puanı için ön lisans bölümünü yaz.';
+        return true;
+      },
     },
     {
       q: 'Hangi şehirlerde çalışmak istersin?', hint: 'Birden fazla seçebilirsin. Fark etmiyorsa "Tüm Türkiye"yi seç.',
@@ -242,10 +250,25 @@
     if (!r.ok) throw new Error(r.status);
     return r.json();
   }
-  async function analyze() {
-    const per = (await sb('atama_periods?select=id&order=opens_at.desc.nullslast&limit=1'))[0];
-    if (!per) return null;
-    const type = SCORE[st.edu];
+  // Lisans mezunu P94/P93 kadrolarına, ön lisans mezunu P94 kadrolarına da o puanla tercih yapabilir (isteğe bağlı)
+  const RANK = { 'Ortaöğretim': 1, 'Ön lisans': 2, 'Lisans': 3, 'Yüksek lisans': 3 };
+  function extraScoreHtml() {
+    const r = RANK[st.edu] || 0; if (r < 2) return '';
+    const inp = (k, ph, mode) => `<input class="t-field" data-x="${k}" ${mode ? 'inputmode="decimal"' : ''} placeholder="${ph}" value="${esc(st[k])}">`;
+    return `<div class="t-extra"><p class="t-label">Başka KPSS puanın var mı? <span class="t-hint">(isteğe bağlı)</span></p>
+      <p class="t-hint">${r === 3 ? 'Lise (P94) ya da ön lisans (P93) puanın varsa yaz; o kadroları da tararız.' : 'Lise (P94) puanın varsa yaz; lise kadrolarını da tararız.'} Yoksa boş bırak.</p>
+      <label class="t-hint">KPSS P94 (ortaöğretim) puanı</label>${inp('x94', 'yoksa boş bırak', 1)}
+      <label class="t-hint">Lise alanın (meslek lisesiyse, ör. Muhasebe)</label>${inp('x94prog', 'düz liseyse boş bırak')}
+      ${r === 3 ? `<label class="t-hint">KPSS P93 (ön lisans) puanı</label>${inp('x93', 'yoksa boş bırak', 1)}<label class="t-hint">Ön lisans bölümün</label>${inp('x93prog', 'ör. Bilgisayar Programcılığı')}` : ''}</div>`;
+  }
+  const extraLines = () => {
+    const r = RANK[st.edu] || 0, o = [];
+    if (r >= 2 && num(st.x94) >= 40) { o.push(`Ek puan P94: ${st.x94}`); if (st.x94prog) o.push(`Lise alanı: ${st.x94prog}`); }
+    if (r === 3 && num(st.x93) >= 40) o.push(`Ek puan P93: ${st.x93}`, `Ön lisans bölümü: ${st.x93prog}`);
+    return o;
+  };
+
+  async function analyzeTrack(per, type, score, program, edu) {
     let rows = [];
     for (let from = 0; ; from += 1000) {
       const page = await sb(`atama_positions?select=code,title,city,quota,qualification_codes,institutions(name)&period_id=eq.${encodeURIComponent(per.id)}&score_type=eq.${type}&order=code&offset=${from}&limit=1000`);
@@ -258,7 +281,7 @@
     const quals = [...new Set(rows.flatMap((r) => r.qualification_codes || []).filter((x) => /^[23457]\d{3}$/.test(x)))];
     const dict = {};
     for (let i = 0; i < quals.length; i += 300) (await sb(`qualification_codes?select=code,description&code=in.(${quals.slice(i, i + 300).join(',')})`)).forEach((q) => (dict[q.code] = q.description));
-    const fitAll = rows.filter((r) => programFits(r.qualification_codes || [], st.program, dict, st.edu));
+    const fitAll = rows.filter((r) => programFits(r.qualification_codes || [], program, dict, edu));
     const verd = fitAll.map((r) => ({ r, o: OZEL.verdict(r.qualification_codes, st) }));
     const fit = verd.filter((x) => x.o.v !== 'no').map((x) => x.r);
     const ozelRemoved = verd.length - fit.length;
@@ -266,8 +289,19 @@
     const base = {};
     const codes = fit.map((r) => r.code);
     for (let i = 0; i < codes.length; i += 150) (await sb(`atama_history?select=code,term,base_score&code=in.(${codes.slice(i, i + 150).join(',')})&order=term.desc`)).forEach((h) => { if (!(h.code in base)) base[h.code] = h.base_score == null ? null : Number(h.base_score); });
-    const me = num(st.score);
-    const list = fit.map((r) => ({ ...r, base: base[r.code] ?? null, ch: chance(me, base[r.code] ?? null) }));
+    const me = num(score);
+    return { list: fit.map((r) => ({ ...r, base: base[r.code] ?? null, ch: chance(me, base[r.code] ?? null) })), ozelRemoved, kurum };
+  }
+
+  async function analyze() {
+    const per = (await sb('atama_periods?select=id&order=opens_at.desc.nullslast&limit=1'))[0];
+    if (!per) return null;
+    const r = RANK[st.edu] || 0;
+    const tracks = [[SCORE[st.edu], st.score, st.program, st.edu]];
+    if (r >= 2 && num(st.x94) >= 40) tracks.push(['P94', st.x94, st.x94prog || 'genel lise', 'Ortaöğretim']);
+    if (r === 3 && num(st.x93) >= 40 && st.x93prog) tracks.push(['P93', st.x93, st.x93prog, 'Ön lisans']);
+    const res = await Promise.all(tracks.map((t) => analyzeTrack(per, ...t)));
+    const list = res.flatMap((x) => x.list), ozelRemoved = res.reduce((n, x) => n + x.ozelRemoved, 0), kurum = res.reduce((n, x) => n + x.kurum, 0);
     const count = (t) => list.filter((x) => x.ch.tone === t).length;
     list.sort((a, b) => (b.base ?? 101) - (a.base ?? 101));
     return { total: list.length, ok: count('ok'), check: count('check'), danger: count('danger'), sample: list, ozelRemoved, kurum };
@@ -282,7 +316,7 @@
     let a = null, failed = false;
     try { a = await analyze(); } catch { failed = true; }
     const cityTxt = st.cities.includes('*') ? 'Tüm Türkiye' : st.cities.slice(0, 6).join(', ') + (st.cities.length > 6 ? ` +${st.cities.length - 6}` : '');
-    const summary = `<dl class="t-summary"><dt>Öğrenim</dt><dd>${esc(st.edu)} · KPSS ${SCORE[st.edu]} ${esc(st.score)}</dd><dt>Bölüm</dt><dd>${esc(st.program)}</dd><dt>Şehir</dt><dd>${esc(cityTxt)}</dd></dl>`;
+    const summary = `<dl class="t-summary"><dt>Öğrenim</dt><dd>${esc(st.edu)} · KPSS ${SCORE[st.edu]} ${esc(st.score)}${extraLines().filter((x) => x.startsWith('Ek')).map((x) => ' · ' + esc(x.replace('Ek puan ', 'KPSS '))).join('')}</dd><dt>Bölüm</dt><dd>${esc(st.program)}</dd><dt>Şehir</dt><dd>${esc(cityTxt)}</dd></dl>`;
     let body;
     if (a && a.total) {
       const show = a.sample.slice(0, 3), lock = a.sample.slice(3, 8);
@@ -365,7 +399,7 @@
   });
 
   function orderLines() {
-    return [`Ad: ${st.name}`, `Öğrenim: ${st.edu}`, `Bölüm: ${st.program}`, `Puan: KPSS ${SCORE[st.edu]} ${st.score}`, `Şehirler: ${st.cities.includes('*') ? 'Tüm Türkiye' : st.cities.join(', ')}`, `Öncelik: ${{ yerles: 'Bir yere yerleşmek', denge: 'Dengeli', yer: 'İstediğim şehir' }[st.priority] || '-'}`];
+    return [`Ad: ${st.name}`, `Öğrenim: ${st.edu}`, `Bölüm: ${st.program}`, `Puan: KPSS ${SCORE[st.edu]} ${st.score}`, ...extraLines(), `Şehirler: ${st.cities.includes('*') ? 'Tüm Türkiye' : st.cities.join(', ')}`, `Öncelik: ${{ yerles: 'Bir yere yerleşmek', denge: 'Dengeli', yer: 'İstediğim şehir' }[st.priority] || '-'}`];
   }
   function waText() {
     const p = PLANS.find((x) => x.id === st.plan);

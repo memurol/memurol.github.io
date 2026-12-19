@@ -58,7 +58,7 @@ window.MO_VERIFY={"kty":"EC","x":"rrdXzIAjR39CumS51jMYBSTAROfleanrNi46HMRzglE","
   };
   // WhatsApp'tan kopyalanan metin "[14:14, 18.12.2026] +90 5xx: ..." ön ekleri taşır; satır başlarından temizlenir
   const cleanMsg = (t) => t.replace(/\r/g, '').split('\n').map((x) => x.replace(/^\s*\[[^\]]{4,30}\]\s*[^:]{1,40}:\s*/, '').replace(/^[\s*•\-_]+/, '').replace(/[*_]+/g, '')).join('\n');
-  const KEYS = { 'Ad': 'Ad(?:ı|ın)?(?:\\s*soyad(?:ı)?)?', 'Sipariş kodu': 'Sipari[şs]\\s*kodu', 'Öğrenim': '[ÖO][ğg]renim(?:\\s*d[üu]zeyi)?', 'Bölüm': 'B[öo]l[üu]m(?:[üu]n)?', 'Puan': 'Puan(?:ı|ın)?', 'Şehirler': '[ŞS]ehir(?:ler)?', 'Öncelik': '[ÖO]ncelik', 'Cinsiyet': 'Cinsiyet', 'Ehliyet': 'Ehliyet', 'YDS': 'YDS', 'Belgeler': 'Belge(?:ler)?' };
+  const KEYS = { 'Ad': 'Ad(?:ı|ın)?(?:\\s*soyad(?:ı)?)?', 'Sipariş kodu': 'Sipari[şs]\\s*kodu', 'Öğrenim': '[ÖO][ğg]renim(?:\\s*d[üu]zeyi)?', 'Bölüm': 'B[öo]l[üu]m(?:[üu]n)?', 'Puan': 'Puan(?:ı|ın)?', 'Şehirler': '[ŞS]ehir(?:ler)?', 'Öncelik': '[ÖO]ncelik', 'Cinsiyet': 'Cinsiyet', 'Ehliyet': 'Ehliyet', 'YDS': 'YDS', 'Belgeler': 'Belge(?:ler)?', 'Ek puan P94': 'Ek\\s*puan\\s*\\(?\\s*P\\s?94\\s*\\)?', 'Ek puan P93': 'Ek\\s*puan\\s*\\(?\\s*P\\s?93\\s*\\)?', 'Lise alanı': 'Lise\\s*alan(?:ı)?', 'Ön lisans bölümü': '[ÖO]n\\s*lisans\\s*b[öo]l[üu]m(?:[üu])?' };
   const normEdu = (v) => { const x = v.toLocaleLowerCase('tr'); return /yüksek/.test(x) ? 'Yüksek lisans' : /ön\s*lisans|önlisans|meslek yüksek/.test(x) ? 'Ön lisans' : /lisans|fakülte|üniversite/.test(x) ? 'Lisans' : /orta|lise/.test(x) ? 'Ortaöğretim' : ''; };
   const normPrio = (v) => { const x = v.toLocaleLowerCase('tr'); return /yerleş/.test(x) ? 'yerles' : /istediğim|şehir/.test(x) ? 'yer' : /denge/.test(x) ? 'denge' : ''; };
   const markMissing = () => {
@@ -84,6 +84,10 @@ window.MO_VERIFY={"kty":"EC","x":"rrdXzIAjR39CumS51jMYBSTAROfleanrNi46HMRzglE","
     const ci = get('Şehirler'); $('#f_cities').value = /tüm türkiye|türkiye geneli|fark etmez|hepsi/i.test(ci) ? '' : ci;
     $('#f_prio').value = normPrio(get('Öncelik')) || 'denge';
     $('#f_skipKurum').checked = false;
+    const x4 = get('Ek puan P94').match(/(\d{2,3}(?:[.,]\d+)?)/); $('#f_x94').value = x4 ? x4[1] : '';
+    $('#f_x94prog').value = get('Lise alanı');
+    const x3 = get('Ek puan P93').match(/(\d{2,3}(?:[.,]\d+)?)/); $('#f_x93').value = x3 ? x3[1] : '';
+    $('#f_x93prog').value = get('Ön lisans bölümü');
     fillOzel(get);
     const miss = markMissing();
     const warn = [!plan && 'paket bulunamadı (Premium seçildi)', !edu && 'öğrenim bulunamadı (Lisans seçildi)', miss.length && `eksik: ${miss.join(', ')}`].filter(Boolean);
@@ -128,6 +132,20 @@ window.MO_VERIFY={"kty":"EC","x":"rrdXzIAjR39CumS51jMYBSTAROfleanrNi46HMRzglE","
     const codes = rows.map((r) => r.code);
     for (let i = 0; i < codes.length; i += 150) (await sb(`atama_history?select=code,term,base_score&code=in.(${codes.slice(i, i + 150).join(',')})&order=term.desc`)).forEach((h) => { if (!(h.code in base)) { base[h.code] = h.base_score == null ? null : Number(h.base_score); term[h.code] = h.term; } });
     return (cache[type] = { period: per.id, max: per.max_choices || 30, rows, dict, base, term });
+  }
+
+  // Ana puan türü + ek puan türleri (ör. lisans mezununun P94/P93 puanı): her kadro kendi tablosunun puanı ve bölümüyle değerlendirilir
+  const RANK = { 'Ortaöğretim': 1, 'Ön lisans': 2, 'Lisans': 3, 'Yüksek lisans': 3 };
+  async function loadTracks(f) {
+    const tracks = [{ type: SCORE[f.edu], score: f.score, prog: f.program, edu: f.edu }];
+    if (num(f.x94) >= 40 && RANK[f.edu] > 1) tracks.push({ type: 'P94', score: f.x94, prog: f.x94prog || 'genel lise', edu: 'Ortaöğretim' });
+    if (num(f.x93) >= 40 && f.x93prog && RANK[f.edu] > 2) tracks.push({ type: 'P93', score: f.x93, prog: f.x93prog, edu: 'Ön lisans' });
+    const sets = await Promise.all(tracks.map((t) => load(t.type)));
+    if (tracks.length === 1) return sets[0];
+    const main = tracks[0].type;
+    const rows = sets.flatMap((d, i) => d.rows.map((r) => (i === 0 ? r : { ...r, _me: num(tracks[i].score), _prog: tracks[i].prog, _edu: tracks[i].edu, _type: tracks[i].type })));
+    const merge = (k) => Object.assign({}, ...sets.map((d) => d[k]));
+    return { ...sets[0], rows, dict: merge('dict'), base: merge('base'), term: merge('term'), main, tracks };
   }
 
   // ---------------------------------------------------------------- atama mantığı (atama.ts)
@@ -175,11 +193,11 @@ window.MO_VERIFY={"kty":"EC","x":"rrdXzIAjR39CumS51jMYBSTAROfleanrNi46HMRzglE","
     const wantAll = f.cities.length === 0;
     const inCity = (r) => wantAll || f.cities.includes(low(r.city));
     const all = D.rows
-      .filter((r) => !removed.has(r.code) && programFits(r.qualification_codes || [], f.program, D.dict, f.edu))
+      .filter((r) => !removed.has(r.code) && programFits(r.qualification_codes || [], r._prog ?? f.program, D.dict, r._edu ?? f.edu))
       .map((r) => ({ r, o: OZEL.verdict(r.qualification_codes, f) }))
       .filter(({ o }) => o.v !== 'no' && !(f.skipKurum && o.v === 'unknown'))
       // special: adayın kendisinin kontrol etmesi gereken şartlar (profilden çözülenler ve bilgi kodları gösterilmez)
-      .map(({ r, o }) => ({ ...r, base: D.base[r.code] ?? null, term: D.term[r.code] || '', tier: tierOf(me, D.base[r.code] ?? null), special: o.u }));
+      .map(({ r, o }) => ({ ...r, base: D.base[r.code] ?? null, term: D.term[r.code] || '', tier: tierOf(r._me ?? me, D.base[r.code] ?? null), special: o.u }));
     const local = all.filter(inCity);
     if (f.plan === 'rapor') {
       // Temel rapor: uygun kadroların tamamı (en çok 80), şansa göre
@@ -189,7 +207,7 @@ window.MO_VERIFY={"kty":"EC","x":"rrdXzIAjR39CumS51jMYBSTAROfleanrNi46HMRzglE","
     const max = D.max;
     const by = (t) => local.filter((r) => r.tier === t);
     const q = f.prio === 'yerles' ? { hedef: 4, gercekci: 10, veri: 2 } : f.prio === 'yer' ? { hedef: 10, gercekci: 12, veri: 3 } : { hedef: 7, gercekci: 12, veri: 3 };
-    const hedef = by('hedef').filter((r) => me - r.base >= -8).sort((a, b) => b.base - a.base).reverse(); // puana en yakın zorlar önce
+    const hedef = by('hedef').filter((r) => (r._me ?? me) - r.base >= -8).sort((a, b) => b.base - a.base).reverse(); // puana en yakın zorlar önce
     const pick = [];
     const take = (arr, n) => { for (const r of arr) { if (pick.length >= max || n <= 0) break; if (!pick.includes(r)) { pick.push(r); n--; } } };
     take(hedef, q.hedef);
@@ -223,6 +241,7 @@ window.MO_VERIFY={"kty":"EC","x":"rrdXzIAjR39CumS51jMYBSTAROfleanrNi46HMRzglE","
       noLic: /^yok$/i.test($('#f_lic').value.trim()), lic: /^yok$/i.test($('#f_lic').value.trim()) ? [] : $('#f_lic').value.toUpperCase().split(/[\s,]+/).filter(Boolean),
       docsSet: $('#f_docsSet').value === '1', docs: [...document.querySelectorAll('[data-doc]:checked')].map((x) => x.dataset.doc),
       skipKurum: $('#f_skipKurum').checked,
+      x94: $('#f_x94').value.trim(), x94prog: $('#f_x94prog').value.trim(), x93: $('#f_x93').value.trim(), x93prog: $('#f_x93prog').value.trim(),
     };
   }
 
@@ -231,7 +250,7 @@ window.MO_VERIFY={"kty":"EC","x":"rrdXzIAjR39CumS51jMYBSTAROfleanrNi46HMRzglE","
     if (!f.program || !(num(f.score) >= 40)) { st.textContent = 'Bölüm ve puan gerekli.'; return; }
     st.textContent = 'Kadrolar yükleniyor…';
     let D;
-    try { D = await load(SCORE[f.edu]); } catch (e) { st.textContent = e.message; return; }
+    try { D = await loadTracks(f); } catch (e) { st.textContent = e.message; return; }
     const S = select(D, f); last = { D, f };
     st.textContent = `${S.total} uygun kadro bulundu.`;
     render(D, f, S);
@@ -251,7 +270,7 @@ window.MO_VERIFY={"kty":"EC","x":"rrdXzIAjR39CumS51jMYBSTAROfleanrNi46HMRzglE","
       return `<tr>
         <td class="n">${S.ranked ? i + 1 : ''}</td>
         <td class="code"><button type="button" class="cp" data-cp="${esc(r.code)}" title="Kodu kopyala">${esc(r.code)}</button></td>
-        <td><b>${esc(r.title)}</b><br><span class="sub">${esc(r.institutions?.name || '')}</span>${r.special.length ? `<br><span class="sp">Kontrol et: ${r.special.map(esc).join(', ')}</span>` : ''}</td>
+        <td><b>${esc(r.title)}</b>${r._type ? ` <span class="sp">KPSS ${esc(r._type)} ile</span>` : ''}<br><span class="sub">${esc(r.institutions?.name || '')}</span>${r.special.length ? `<br><span class="sp">Kontrol et: ${r.special.map(esc).join(', ')}</span>` : ''}</td>
         <td>${esc(r.city)}${r.outside ? '<br><span class="sp">şehir dışı güvence</span>' : ''}</td>
         <td class="c">${r.quota ?? ''}</td>
         <td class="c">${fmt(r.base)}${r.term && r.base != null ? `<br><span class="sub">${esc(r.term)}</span>` : ''}</td>
@@ -269,7 +288,7 @@ window.MO_VERIFY={"kty":"EC","x":"rrdXzIAjR39CumS51jMYBSTAROfleanrNi46HMRzglE","
       </header>
       <h1 class="r-title">Kişiye Özel Tercih Raporu</h1>
       <p class="r-sub">KPSS 2026/2 merkezi yerleştirme · ${esc(PLAN_NAME[f.plan])}</p>
-      <table class="r-prof"><tr><td>Aday</td><td><b>${esc(f.name)}</b></td><td>Puan</td><td><b>KPSS ${SCORE[f.edu]} ${esc(f.score)}</b></td></tr>
+      <table class="r-prof"><tr><td>Aday</td><td><b>${esc(f.name)}</b></td><td>Puan</td><td><b>KPSS ${SCORE[f.edu]} ${esc(f.score)}${(D.tracks || []).slice(1).map((t) => ` · ${t.type} ${esc(t.score)}`).join('')}</b></td></tr>
         <tr><td>Öğrenim</td><td>${esc(f.edu)} · ${esc(f.program)}</td><td>Şehir</td><td>${esc(cityTxt)}</td></tr>
         <tr><td>Öncelik</td><td colspan="3">${esc(PRIO[f.prio])}</td></tr></table>
       <div class="r-sum">
@@ -321,7 +340,7 @@ window.MO_VERIFY={"kty":"EC","x":"rrdXzIAjR39CumS51jMYBSTAROfleanrNi46HMRzglE","
   // Müşteri sayfası (/tercih/rapor/): linkteki imzayı herkese açık anahtarla doğrular, raporu müşterinin cihazında oluşturur.
   const B64 = { enc: (u8) => btoa(String.fromCharCode(...u8)).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, ''), dec: (s) => Uint8Array.from(atob(s.replace(/-/g, '+').replace(/_/g, '/')), (c) => c.charCodeAt(0)) };
   const ALG = { name: 'ECDSA', namedCurve: 'P-256' }, SIG = { name: 'ECDSA', hash: 'SHA-256' };
-  const FIELDS = { n: 'f_name', c: 'f_code', e: 'f_edu', p: 'f_prog', s: 'f_score', pl: 'f_plan', ci: 'f_cities', pr: 'f_prio', g: 'f_gender', l: 'f_lic', y: 'f_yds', ds: 'f_docsSet' };
+  const FIELDS = { n: 'f_name', c: 'f_code', e: 'f_edu', p: 'f_prog', s: 'f_score', pl: 'f_plan', ci: 'f_cities', pr: 'f_prio', g: 'f_gender', l: 'f_lic', y: 'f_yds', ds: 'f_docsSet', x4: 'f_x94', x4p: 'f_x94prog', x3: 'f_x93', x3p: 'f_x93prog' };
   const pack = () => {
     const o = {};
     for (const [k, id] of Object.entries(FIELDS)) { const v = $('#' + id).value.trim(); if (v) o[k] = v; }
