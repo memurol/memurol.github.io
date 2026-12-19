@@ -22,7 +22,7 @@ window.MO_VERIFY={"kty":"EC","x":"rrdXzIAjR39CumS51jMYBSTAROfleanrNi46HMRzglE","
  * Bantlar: Güvence p ≥ %80 · Gerçekçi %45–80 · Hedef %12–45 · Uzak < %12
  */
 Object.defineProperty(exports, "__esModule", { value: true });
-exports.buildPortfolio = exports.placementProbability = exports.estimate = exports.bandOf = exports.buildStats = exports.SOURCE_LABEL = exports.BAND_LABEL = void 0;
+exports.buildPortfolio = exports.placementProbability = exports.compareForList = exports.estimate = exports.bandOf = exports.buildStats = exports.SOURCE_LABEL = exports.BAND_LABEL = void 0;
 exports.BAND_LABEL = { guvence: 'Güvence', gercekci: 'Gerçekçi', hedef: 'Hedef', uzak: 'Uzak' };
 exports.SOURCE_LABEL = { ayni: 'aynı kadro', benzer: 'benzer kadro', tahmin: 'unvan tahmini', yok: 'veri yok' };
 const normTitle = (t) => String(t || '').toLocaleLowerCase('tr').replace(/\s+/g, ' ').trim();
@@ -96,6 +96,13 @@ exports.estimate = estimate;
  * çoğu aynı unvan) → bağımsız saymak aşırı iyimser olur. Ortak hareket katsayısı rho = 0,5 ile etkin bağımsız tercih sayısı
  * n / (1 + (n − 1)·rho) kadar kabul edilir; en güvenli tek tercihin olasılığının altına inmez.
  */
+/**
+ * Liste sırası: önce olasılık bandı (uzak → hedef → gerçekçi → güvence), band içinde beklenen taban yüksekten düşüğe.
+ * Beklenen taban kadronun "zorluğu"dur; band önce geldiği için etiketler sırayla her zaman tutarlı kalır.
+ */
+const BAND_RANK = { uzak: 0, hedef: 1, gercekci: 2, guvence: 3 };
+const compareForList = (a, b) => { var _a, _b; return BAND_RANK[a.band] - BAND_RANK[b.band] || ((_a = b.mu) !== null && _a !== void 0 ? _a : -1) - ((_b = a.mu) !== null && _b !== void 0 ? _b : -1) || a.z - b.z; };
+exports.compareForList = compareForList;
 const placementProbability = (ps, rho = 0.5) => {
     if (!ps.length)
         return 0;
@@ -175,7 +182,7 @@ const buildPortfolio = (pool, me, view, opts) => {
     }
     // Sıralama: bir kadroya yerleşmek, puanının yettiği ilk tercihte durur → zor olan üstte, en güvenli en altta.
     // Şehir öncelikli: önce adayın şehir sırası, şehir içinde zordan kolaya.
-    pick.sort(prio === 'yer' && !wantAll ? (a, b) => cityRank(a.item) - cityRank(b.item) || a.est.z - b.est.z : (a, b) => a.est.z - b.est.z);
+    pick.sort(prio === 'yer' && !wantAll ? (a, b) => cityRank(a.item) - cityRank(b.item) || (0, exports.compareForList)(a.est, b.est) : (a, b) => (0, exports.compareForList)(a.est, b.est));
     const sectionOf = (b) => (b === 'guvence' ? 'garanti' : b === 'gercekci' ? 'orta' : 'ust');
     const list = pick.map((x) => ({ ...x, section: sectionOf(x.est.band) }));
     // Yedek: listeye girmeyen en yüksek olasılıklı kadrolar (şehir öncelikliyse yalnız seçilen şehirler)
@@ -416,9 +423,9 @@ exports.buildPortfolio = buildPortfolio;
   let removed = new Set(), last = null;
 
   const PRIO_NOTE = {
-    yerles: 'Önceliğin bir yere yerleşmek. Kadroları puanına, kontenjana ve geçmiş verinin güvenilirliğine göre değerlendirdik. Puanının rahat yettiği kadro yeterliyse üstte puanına yakın birkaç kadro, altta güvenceler, en altta en güvenli 5 kadro var; yoksa yerleşme olasılığı en yüksek kadroları seçtik. Sıra yerleşip yerleşmeyeceğini değiştirmez, hangisine yerleşeceğini belirler.',
+    yerles: 'Önceliğin bir yere yerleşmek. Her kadronun yerleşme olasılığını puanın, beklenen taban, kontenjan ve verinin güvenilirliğiyle hesapladık. Listenin üstünde tutarsa daha iyi olan iddialı kadrolar, ortasında gerçekçi kadrolar, en altında açıkta kalmamak için güvenceler var.',
     yer: 'Önceliğin istediğin şehirler olduğu için yalnızca o şehirlerdeki kadroları aldık ve senin şehir sıranla dizdik; her şehrin içinde zordan kolaya sıraladık.',
-    denge: 'Listenin çoğu yerleşme olasılığın en yüksek kadrolar; birkaç tercih de puanına yakın, iddialı kadrolara ayrıldı. Zor olanlar üstte, en güvenliler en altta.',
+    denge: 'Listenin çoğu yerleşme olasılığın yüksek kadrolar; birkaç tercih de puanına yakın, iddialı kadrolara ayrıldı. Üstte iddialı, ortada gerçekçi, en altta güvence kadrolar var.',
   };
   function select(D, f) {
     const me = num(f.score);
@@ -532,7 +539,7 @@ exports.buildPortfolio = buildPortfolio;
         ${S.placeProb != null ? `<div class="${S.placeProb >= 0.8 ? 'ok' : S.placeProb >= 0.5 ? 'check' : 'danger'}"><b>${pct(S.placeProb)}</b><span>listenle yaklaşık yerleşme olasılığı</span></div>` : ''}
       </div>
       ${riskBlock(S)}
-      ${S.ranked ? `<p class="r-note"><b>Bu liste AİS'e bu sırayla girilmek üzere hazırlandı.</b> ${PRIO_NOTE[f.prio] || PRIO_NOTE.denge} Yerleştirme, puanının yettiği ilk tercihte durur.${S.outside ? ` Seçtiğin şehirlerde yeterli güvenli kadro olmadığı için ${S.outside} şehir dışı kadro eklendi (yerleşme önceliğin gereği); istemezsen × ile çıkar, yerine yedek gelir.` : ''}</p>`
+      ${S.ranked ? `<p class="r-note"><b>Bu liste AİS'e bu sırayla girilmek üzere hazırlandı.</b> ${(S.warnings || []).includes('HIGH_UNPLACED_RISK') ? 'Puanına uygun güvence kadro olmadığı için liste, beklenen tabanı puanına en yakın (yerleşme olasılığı en yüksek) kadrolarla kuruldu; taban yüksekten düşüğe sıralı, en altta tabanı en düşük olanlar var.' : PRIO_NOTE[f.prio] || PRIO_NOTE.denge} Yerleştirme, puanının yettiği ilk tercihte durur.${S.outside ? ` Seçtiğin şehirlerde yeterli güvenli kadro olmadığı için ${S.outside} şehir dışı kadro eklendi (yerleşme önceliğin gereği); istemezsen × ile çıkar, yerine yedek gelir.` : ''}</p>`
       : `<p class="r-note">Bölümüne ve puan türüne uyan kadrolar şansına göre gruplandı. Listeni kurarken zor kadroları üste, güvence kadrolarını alta koy.</p>`}
       <table class="r-list">
         <thead><tr><th>${S.ranked ? 'Sıra' : ''}</th><th>Kadro kodu<span class="no-print sub"><br>dokun, kopyalanır</span></th><th>Kadro</th><th>İl</th><th>Kont.</th><th>Geçmiş taban</th><th>Şans</th><th class="no-print"></th></tr></thead>

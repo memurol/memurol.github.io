@@ -21,7 +21,7 @@
  * Bantlar: Güvence p ≥ %80 · Gerçekçi %45–80 · Hedef %12–45 · Uzak < %12
  */
 Object.defineProperty(exports, "__esModule", { value: true });
-exports.buildPortfolio = exports.placementProbability = exports.estimate = exports.bandOf = exports.buildStats = exports.SOURCE_LABEL = exports.BAND_LABEL = void 0;
+exports.buildPortfolio = exports.placementProbability = exports.compareForList = exports.estimate = exports.bandOf = exports.buildStats = exports.SOURCE_LABEL = exports.BAND_LABEL = void 0;
 exports.BAND_LABEL = { guvence: 'Güvence', gercekci: 'Gerçekçi', hedef: 'Hedef', uzak: 'Uzak' };
 exports.SOURCE_LABEL = { ayni: 'aynı kadro', benzer: 'benzer kadro', tahmin: 'unvan tahmini', yok: 'veri yok' };
 const normTitle = (t) => String(t || '').toLocaleLowerCase('tr').replace(/\s+/g, ' ').trim();
@@ -95,6 +95,13 @@ exports.estimate = estimate;
  * çoğu aynı unvan) → bağımsız saymak aşırı iyimser olur. Ortak hareket katsayısı rho = 0,5 ile etkin bağımsız tercih sayısı
  * n / (1 + (n − 1)·rho) kadar kabul edilir; en güvenli tek tercihin olasılığının altına inmez.
  */
+/**
+ * Liste sırası: önce olasılık bandı (uzak → hedef → gerçekçi → güvence), band içinde beklenen taban yüksekten düşüğe.
+ * Beklenen taban kadronun "zorluğu"dur; band önce geldiği için etiketler sırayla her zaman tutarlı kalır.
+ */
+const BAND_RANK = { uzak: 0, hedef: 1, gercekci: 2, guvence: 3 };
+const compareForList = (a, b) => { var _a, _b; return BAND_RANK[a.band] - BAND_RANK[b.band] || ((_a = b.mu) !== null && _a !== void 0 ? _a : -1) - ((_b = a.mu) !== null && _b !== void 0 ? _b : -1) || a.z - b.z; };
+exports.compareForList = compareForList;
 const placementProbability = (ps, rho = 0.5) => {
     if (!ps.length)
         return 0;
@@ -174,7 +181,7 @@ const buildPortfolio = (pool, me, view, opts) => {
     }
     // Sıralama: bir kadroya yerleşmek, puanının yettiği ilk tercihte durur → zor olan üstte, en güvenli en altta.
     // Şehir öncelikli: önce adayın şehir sırası, şehir içinde zordan kolaya.
-    pick.sort(prio === 'yer' && !wantAll ? (a, b) => cityRank(a.item) - cityRank(b.item) || a.est.z - b.est.z : (a, b) => a.est.z - b.est.z);
+    pick.sort(prio === 'yer' && !wantAll ? (a, b) => cityRank(a.item) - cityRank(b.item) || (0, exports.compareForList)(a.est, b.est) : (a, b) => (0, exports.compareForList)(a.est, b.est));
     const sectionOf = (b) => (b === 'guvence' ? 'garanti' : b === 'gercekci' ? 'orta' : 'ust');
     const list = pick.map((x) => ({ ...x, section: sectionOf(x.est.band) }));
     // Yedek: listeye girmeyen en yüksek olasılıklı kadrolar (şehir öncelikliyse yalnız seçilen şehirler)
