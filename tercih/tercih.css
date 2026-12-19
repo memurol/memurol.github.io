@@ -299,3 +299,6 @@ details.t-others summary { cursor: pointer; padding: 14px 16px; font-weight: 600
   .t-contact-row .btn { min-width: 100%; }
   footer.site { padding-bottom: 96px; font-size: 13px; }
 }
+
+.t-steps-mini { margin: 4px 0 12px; padding-left: 20px; font-size: 14px; line-height: 1.5; }
+.t-steps-mini li { margin: 4px 0; }

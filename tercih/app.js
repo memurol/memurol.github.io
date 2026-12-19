@@ -375,7 +375,7 @@
     const lines = [`Merhaba, MemurOl ${p.name} (${tl(p.price)})${pre} için ödeme yaptım.`, `Sipariş kodu: ${st.code}`];
     if (st.done) lines.push('', ...orderLines(), ...ozelLines());
     if (st.plan === 'soru') lines.push('', 'Sorularım:', '1) ', '2) ', '3) ');
-    lines.push('', 'Dekontu ekliyorum.');
+    lines.push('', 'Dekontu bu mesajın ardından gönderiyorum.');
     return lines.join('\n');
   }
 
@@ -401,9 +401,10 @@
         ${copyRow('Açıklama', st.code)}
               </div>
       <p class="t-hint">Açıklamaya mutlaka sipariş kodunu (<b>${st.code}</b>) yaz; ödemen bu kodla eşleşir.</p>
-      <p class="t-eyebrow">2 · Dekontu gönder</p>
+      <p class="t-eyebrow">2 · WhatsApp'tan bize yaz</p>
+      <ol class="t-steps-mini"><li>Aşağıdaki butona dokun: sipariş bilgilerin hazır mesaj olarak açılır, <b>Gönder</b>'e bas.</li><li>Aynı sohbete <b>dekontunu</b> at (📎 ile ekran görüntüsü ya da PDF).</li></ol>
       <label class="t-consent"><input type="checkbox" id="agree"> <span><a href="sozlesme/#on-bilgilendirme" target="_blank">Ön bilgilendirme formunu</a> ve <a href="sozlesme/#mesafeli-satis" target="_blank">mesafeli satış sözleşmesini</a> okudum, kabul ediyorum.</span></label>
-      <a class="btn btn-wa" id="waBtn" aria-disabled="true" target="_blank" rel="noopener" href="https://wa.me/${CONFIG.whatsapp}?text=${encodeURIComponent(waText())}">${WA_ICON} Dekontu WhatsApp'tan gönder</a>
+      <a class="btn btn-wa" id="waBtn" aria-disabled="true" target="_blank" rel="noopener" href="https://wa.me/${CONFIG.whatsapp}?text=${encodeURIComponent(waText())}">${WA_ICON} WhatsApp'ta sipariş mesajımı aç</a>
       <ul class="t-assure">
         <li>Ödemen ${CONFIG.hours.toLocaleLowerCase('tr')} saatleri içinde kısa sürede onaylanır.</li>
         <li>${st.plan === 'soru' ? 'Sorularının yanıtı' : 'Raporun'} onaydan sonra 24 saat içinde WhatsApp'tan gelir${st.plan === 'soru' || HAS_DATA !== false ? '' : '; kılavuz yayımlanmadıysa yayımlandığı gün hazırlanır'}.</li>
