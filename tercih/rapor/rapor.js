@@ -22,7 +22,7 @@ window.MO_VERIFY={"kty":"EC","x":"rrdXzIAjR39CumS51jMYBSTAROfleanrNi46HMRzglE","
  * Bantlar: Güvence p ≥ %80 · Gerçekçi %45–80 · Hedef %12–45 · Uzak < %12
  */
 Object.defineProperty(exports, "__esModule", { value: true });
-exports.buildPortfolio = exports.placementProbability = exports.compareForList = exports.estimate = exports.bandOf = exports.buildStats = exports.SOURCE_LABEL = exports.BAND_LABEL = void 0;
+exports.buildPortfolio = exports.placementProbability = exports.isNearFirst = exports.closeness = exports.compareForList = exports.estimate = exports.bandOf = exports.buildStats = exports.SOURCE_LABEL = exports.BAND_LABEL = void 0;
 exports.BAND_LABEL = { guvence: 'Güvence', gercekci: 'Gerçekçi', hedef: 'Hedef', uzak: 'Uzak' };
 exports.SOURCE_LABEL = { ayni: 'aynı kadro', benzer: 'benzer kadro', tahmin: 'unvan tahmini', yok: 'veri yok' };
 const normTitle = (t) => String(t || '').toLocaleLowerCase('tr').replace(/\s+/g, ' ').trim();
@@ -103,6 +103,12 @@ const BAND_RANK = { uzak: 0, hedef: 1, gercekci: 2, guvence: 3 };
 // Olasılık yukarıdan aşağı artar (yüzde olarak); aynı yüzdede beklenen tabanı yüksek olan üstte.
 const compareForList = (a, b) => { var _a, _b; return BAND_RANK[a.band] - BAND_RANK[b.band] || Math.round(a.p * 100) - Math.round(b.p * 100) || ((_a = b.mu) !== null && _a !== void 0 ? _a : -1) - ((_b = a.mu) !== null && _b !== void 0 ? _b : -1) || a.z - b.z; };
 exports.compareForList = compareForList;
+/** Yakınlık (büyük = gelme ihtimali yüksek). Olasılık %1'in altındaysa belirsizlik (sigma) değil gerçek puan farkı önemli: tabanı adaya en yakın kadro önce. */
+const closeness = (e) => (e.p >= 0.01 || e.mu == null ? e.z : -100 + e.z * e.sigma);
+exports.closeness = closeness;
+/** Puan hiçbir kadroya yetmiyor (gerçekçi/güvence yok): liste puanına en yakın kadrodan başlar */
+const isNearFirst = (es) => es.length > 0 && !es.some((e) => e.band === 'guvence' || e.band === 'gercekci');
+exports.isNearFirst = isNearFirst;
 const placementProbability = (ps, rho = 0.5) => {
     if (!ps.length)
         return 0;
@@ -127,9 +133,7 @@ const buildPortfolio = (pool, me, view, opts) => {
     const inCity = (t) => wantAll || cities.includes(view(t).city.toLocaleLowerCase('tr'));
     const cityRank = (t) => { const i = cities.indexOf(view(t).city.toLocaleLowerCase('tr')); return i < 0 ? 99 : i; };
     const all = pool.map((item) => ({ item, est: (0, exports.estimate)(view(item), me, opts.stats), outside: !inCity(item) }));
-    // Olasılık %1'in altındaysa belirsizlik (sigma) değil gerçek puan farkı önemli: tabanı adaya en yakın kadro önce.
-    const closeness = (e) => (e.p >= 0.01 || e.mu == null ? e.z : -100 + e.z * e.sigma);
-    const byP = (a, b) => closeness(b.est) - closeness(a.est);
+    const byP = (a, b) => (0, exports.closeness)(b.est) - (0, exports.closeness)(a.est);
     const local = all.filter((x) => !x.outside);
     const outside = all.filter((x) => x.outside).sort(byP);
     // plan.ust: görece bölümlerde (güvence yokken) üst bölüm boyu
@@ -186,7 +190,7 @@ const buildPortfolio = (pool, me, view, opts) => {
     }
     // Gerçekçi ya da güvence hiç yoksa (puan hiçbir kadroya yetmiyor) liste puanına en yakın kadrodan başlar:
     // beklenen tabanı puanına en yakın olan 1. sırada, uzaklaştıkça aşağı. Bölümler: en yakın %30 / sonraki / en uzak.
-    const nearFirst = list.length > 0 && !list.some((x) => x.est.band === 'guvence' || x.est.band === 'gercekci');
+    const nearFirst = (0, exports.isNearFirst)(list.map((x) => x.est));
     if (nearFirst) {
         list.sort(prio === 'yer' && !wantAll ? (a, b) => cityRank(a.item) - cityRank(b.item) || byP(a, b) : byP);
         const n = list.length;
