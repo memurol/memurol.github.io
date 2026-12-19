@@ -138,12 +138,10 @@ const buildPortfolio = (pool, me, view, opts) => {
     // Üstte yalnız 2-3 iddialı tercih; listenin çoğu yerleşme olasılığı yüksek kadrolar (gerçekçi + güvence).
     const plan = prio === 'yerles' ? { ust: 2, orta: 10, minSafe: 10 } : prio === 'yer' ? { ust: 3, orta: 11, minSafe: 6 } : { ust: 3, orta: 10, minSafe: 8 };
     const pick = [];
-    // Yedekler önce ayrılır: her zaman en kesin (puanı yetmiyorsa gelmeye en yakın) kadrolar.
-    // Aday sayısı 30 + yedeğe yetmiyorsa liste eksik kalmasın diye yedek listeden artanlardan seçilir.
+    // Öncelik 30'luk liste: en kesin (puanı yetmiyorsa gelmeye en yakın) kadrolar önce listeye girer; yedekler listeden artanlardır.
     const nRes = (_d = opts.reserve) !== null && _d !== void 0 ? _d : 5;
     const resSrc = prio === 'yer' && !wantAll ? local : all;
-    const reservedFirst = nRes > 0 && resSrc.length >= max + nRes ? [...resSrc].sort(byP).slice(0, nRes) : [];
-    const has = (x) => pick.includes(x) || reservedFirst.includes(x);
+    const has = (x) => pick.includes(x);
     const take = (arr, n) => { for (const x of arr) {
         if (pick.length >= max || n <= 0)
             break;
@@ -207,8 +205,8 @@ const buildPortfolio = (pool, me, view, opts) => {
         const nAlt = relative ? Math.max(1, Math.round(n * 0.3)) : nSafe;
         list = list.map((x, i) => ({ ...x, section: i < nUst && x.est.band !== 'guvence' ? 'ust' : i >= n - nAlt ? 'garanti' : 'orta' }));
     }
-    // Yedek: en kesin kadrolar (şehir öncelikliyse yalnız seçilen şehirler), en kesin olan önce
-    const rest = reservedFirst.length ? reservedFirst : resSrc.filter((x) => !pick.includes(x)).sort(byP).slice(0, nRes);
+    // Yedek: listeye girmeyen, gelme olasılığı en yüksek kadrolar (şehir öncelikliyse yalnız seçilen şehirler)
+    const rest = resSrc.filter((x) => !pick.includes(x)).sort(byP).slice(0, nRes);
     const reserve = rest.map((x) => ({ ...x, section: sectionOf(x.est.band) }));
     const placeProb = (0, exports.placementProbability)(list.map((x) => x.est.p));
     const counts = { guvence: 0, gercekci: 0, hedef: 0, uzak: 0 };
