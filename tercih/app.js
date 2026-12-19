@@ -119,7 +119,7 @@
       },
     },
     {
-      q: 'Hangi şehirlerde çalışmak istersin?', hint: 'Birden fazla seçebilirsin. Fark etmiyorsa "Tüm Türkiye"yi seç.',
+      q: 'Hangi şehirlerde çalışmak istersin?', hint: 'Birden fazla seçebilirsin; en çok istediğin şehri ilk seç, listeni bu sırayla kurarız. Fark etmiyorsa "Tüm Türkiye"yi seç.',
       render: () => `<div class="t-chips"><button type="button" class="t-chip" data-v="*" aria-pressed="${st.cities.includes('*')}">Tüm Türkiye</button>${IL.map((c) => `<button type="button" class="t-chip" data-v="${c}" aria-pressed="${st.cities.includes(c)}">${c}</button>`).join('')}</div>`,
       bind: (el) => el.querySelectorAll('.t-chip').forEach((b) => (b.onclick = () => {
         const v = b.dataset.v;
@@ -157,11 +157,11 @@
       ok: () => { if (st.by && !(+st.by >= 1955 && +st.by <= 2010)) return 'Doğum yılını 4 haneli yaz (ör. 1998) ya da boş bırak.'; st.docsSet = true; save(); return true; },
     },
     {
-      q: 'Senin için hangisi daha önemli?', hint: 'Listeni buna göre sıralarız.',
+      q: 'Senin için hangisi daha önemli?', hint: 'Listendeki 30 kadroyu buna göre seçer ve sıralarız.',
       render: () => `<div class="t-opts">${[
-        ['yerles', 'Bir yere yerleşmek', 'Şehir ikinci planda, yeter ki atanayım'],
-        ['denge', 'Dengeli', 'İstediğim yerleri denerim ama güvencem de olsun'],
-        ['yer', 'İstediğim şehir', 'Sadece seçtiğim yerlere gitmek isterim'],
+        ['yerles', 'Bir yere yerleşmek', 'Şehir fark etmez; yerleşme şansı en yüksek kadrolar'],
+        ['denge', 'Dengeli', 'Çoğu güvenli tercih, birkaç da iddialı kadro'],
+        ['yer', 'İstediğim şehir', 'Sadece seçtiğim şehirler, seçtiğim sırayla'],
       ].map(([v, t, s]) => opt(t, st.priority === v, s, v)).join('')}</div>
       <label class="t-label" for="nm">Adın (raporda kullanılır)</label><input class="t-field" id="nm" autocomplete="given-name" placeholder="ör. Ayşe" value="${esc(st.name)}">`,
       bind: (el) => {
@@ -350,7 +350,7 @@
       const row = (r, l) => `<li class="${l ? 'locked' : ''}"><span><b>${esc(r.title)}</b><br><span class="t-hint">${esc(r.institutions?.name || '')} · ${esc(r.city)}</span></span><span class="t-tag ${r.ch.tone}">${r.ch.label}</span></li>`;
       body = `<h3>${esc(st.name)}, sana uygun ${a.total} kadro bulduk</h3>${summary}
         <div class="t-tiers"><div class="t-tier danger"><b>${a.danger}</b><span>Hedef</span></div><div class="t-tier check"><b>${a.check}</b><span>Gerçekçi</span></div><div class="t-tier ok"><b>${a.ok}</b><span>Güvence</span></div></div>
-        ${a.ok === 0 ? '<p class="note"><b>Dikkat:</b> Seçtiğin şehirlerde güvence kadron görünmüyor. Premium raporda şehir aralığını genişleterek sana güvence tercihleri ekleriz.</p>' : ''}
+        ${a.ok === 0 ? (st.cities.includes('*') ? '<p class="note"><b>Dikkat:</b> Puanın, uygun kadroların geçmiş taban puanlarının altında; güvence kadron görünmüyor. Premium raporda yerleşme şansı en yüksek kadroları (yeni kadrolar ve büyük kontenjanlar dahil) seçip sıralarız. Yerleşme garantisi kimse veremez.</p>' : '<p class="note"><b>Dikkat:</b> Seçtiğin şehirlerde güvence kadron görünmüyor. Premium raporda, varsa şehir dışından güvence tercihleri ekleriz.</p>') : ''}
         ${a.ozelRemoved || a.kurum ? `<p class="t-hint">${a.ozelRemoved ? `Özel şartını sağlamadığın <b>${a.ozelRemoved}</b> kadro elendi. ` : ''}${a.kurum ? `<b>${a.kurum}</b> kadronun ek özel şartı var (yaş, boy, belge vb.); raporda tek tek kontrol ederiz.` : ''}</p>` : ''}
         <ul class="t-rows">${show.map((r) => row(r, false)).join('')}${lock.map((r) => row(r, true)).join('')}</ul>
         <p class="t-hint">Tam liste, akıllı sıralama ve kadro kodları raporda.</p>`;
@@ -405,15 +405,16 @@
     const why = [];
     if (a && a.total) {
       why.push(`<b>${a.total}</b> uygun kadro içinden en doğru 30'unu seçip sıralarız`);
-      if (a.ok === 0) why.push('Listende şu an <b>güvence tercihi yok</b>; sana güvence kadroları ekleriz');
+      if (a.ok === 0) why.push(st.cities.includes('*') ? 'Puanına göre <b>güvence kadrosu görünmüyor</b>; listeni yerleşme şansı en yüksek kadrolardan kurarız' : 'Şehirlerinde <b>güvence tercihi yok</b>; varsa şehir dışından güvence kadroları ekleriz');
       else why.push(`<b>${a.ok}</b> güvence kadrosunu listenin doğru yerine koyarız`);
     } else {
       why.push('Kılavuz çıktığı gün listen <b>ilk hazırlananlar</b> arasında olur');
       why.push('Bölümüne uymayan kadrolar baştan elenir');
     }
-    if (st.priority === 'yer') why.push('Seçtiğin şehirlerde şansını en yükseğe çıkaran sıralama');
-    else if (st.priority === 'yerles') why.push('Bir yere yerleşme ihtimalini artıran güvenli sıralama');
-    else why.push('İstediğin yerler üstte, güvencen altta: dengeli liste');
+    if (st.priority === 'yer') why.push('Seçtiğin şehirler, senin sıranla; her şehirde zordan kolaya');
+    else if (st.priority === 'yerles') why.push('Puan, kontenjan ve geçmiş veriye göre yerleşme şansı en yüksek 30 kadro');
+    else why.push('Çoğu güvenli, birkaçı iddialı: dengeli liste');
+    why.push('Listenin dışında 5 yedek tercih');
     return { id: 'premium', badge: 'Sana en uygun', why };
   }
 
