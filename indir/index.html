@@ -20,13 +20,22 @@
   var ANDROID = "https://play.google.com/store/apps/details?id=com.memurol.app";
   var ua = navigator.userAgent || "";
   var iPadDesktop = navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1;
-  var target = null;
-  if (/iPhone|iPad|iPod/i.test(ua) || iPadDesktop) target = IOS;
-  else if (/Android/i.test(ua)) target = ANDROID;
-  if (target) {
-    document.documentElement.className += " redirecting";
-    window.__memurolTarget = target;
+  var os = null, target = null;
+  if (/iPhone|iPad|iPod/i.test(ua) || iPadDesktop) { os = "ios"; target = IOS; }
+  else if (/Android/i.test(ua)) { os = "android"; target = ANDROID; }
+  // TikTok, Instagram, Facebook vb. uygulama içi tarayıcılar kendiliğinden
+  // mağaza yönlendirmesini engelliyor; orada yönlendirme yapmayıp buton gösteriyoruz.
+  var inApp = /TikTok|musical_ly|Bytedance|BytedanceWebview|trill_|Instagram|FBAN|FBAV|FB_IAB|Line\/|Snapchat|Twitter/i.test(ua);
+  var root = document.documentElement;
+  if (os) root.className += " os-" + os;
+  window.__memurolTarget = target;
+  if (target && inApp) {
+    root.className += " inapp";
+  } else if (target) {
+    root.className += " redirecting";
     window.location.replace(target);
+    // Yönlendirme olmazsa sayfa "yönlendiriliyorsun" durumunda takılı kalmasın.
+    setTimeout(function () { root.className = root.className.replace(" redirecting", ""); }, 1500);
   }
 })();
 </script>
@@ -128,6 +137,18 @@
   @keyframes rise { to { opacity: 1; transform: none; } }
 
   /* Mobilde yönlendirme durumu */
+  /* Uygulama içi tarayıcı (TikTok, Instagram...) */
+  .inapp-box { display: none; }
+  .inapp .inapp-box { display: block; margin: 0 0 22px; padding: 16px 18px; border-radius: var(--radius);
+    background: var(--surface); border: 1px solid var(--border); font-size: 15px; line-height: 1.5; color: var(--text2); }
+  .inapp-box b { color: inherit; }
+  .inapp-box p { margin: 0 0 12px; }
+  .copy-btn { font: inherit; font-size: 14px; font-weight: 600; padding: 9px 14px; border-radius: 999px; cursor: pointer;
+    border: 1px solid var(--border); background: transparent; color: inherit; }
+  .copy-url { display: none; margin-top: 10px; font-size: 14px; user-select: all; -webkit-user-select: all; word-break: break-all; }
+  .inapp .qr { display: none; }
+  .os-android .stores #android { order: -1; }
+  .inapp .stores .store { width: 100%; justify-content: center; }
   .redirect-note { display: none; }
   .redirecting .redirect-note { display: flex; align-items: center; gap: 10px; margin: 0 0 22px; font-size: 15px; color: var(--text2); }
   .redirecting .qr { display: none; }
@@ -157,11 +178,17 @@
 </div></header>
 <main class="dl"><div class="wrap">
   <section>
-    <div class="eyebrow">iPhone ve Android için ücretsiz</div>
+    <div class="eyebrow">iPhone ve Android'de</div>
     <h1><em>MemurOl</em>'u indir</h1>
     <p class="lead">Sana uyan memur ilanları ve KPSS 2026/2 tercih rehberi.</p>
 
     <p class="redirect-note" role="status"><span class="spinner" aria-hidden="true"></span>Mağazaya yönlendiriliyorsun…</p>
+
+    <div class="inapp-box" role="note">
+      <p><b>TikTok veya Instagram içinden açtın.</b> Aşağıdaki mağaza butonuna dokun. Açılmazsa sağ üstteki <b>⋯</b> menüsünden <b>Tarayıcıda aç</b>'ı seç.</p>
+      <button type="button" class="copy-btn" id="copyLink">Linki kopyala</button>
+      <div class="copy-url" id="copyUrl">https://memurol.github.io/indir/</div>
+    </div>
 
     <div class="stores">
       <a class="store" id="ios" href="https://apps.apple.com/tr/app/memurol-kpss-i-lan-atama/id6838327121">
@@ -212,5 +239,25 @@
 <footer class="site"><div class="wrap">
   © 2026 VB Tech Labs · <a href="/gizlilik/">Gizlilik ve KVKK</a> · <a href="/kosullar/">Kullanım koşulları</a> · <a href="/hesap-silme/">Hesap ve veri silme</a> · <a href="/destek/">Destek</a>
 </div></footer>
+<script>
+(function () {
+  var root = document.documentElement;
+  if (root.className.indexOf("inapp") > -1 && root.className.indexOf("os-android") > -1) {
+    var a = document.getElementById("android");
+    if (a) a.href = "intent://details?id=com.memurol.app#Intent;scheme=market;package=com.android.vending;S.browser_fallback_url=https%3A%2F%2Fplay.google.com%2Fstore%2Fapps%2Fdetails%3Fid%3Dcom.memurol.app;end";
+  }
+  var btn = document.getElementById("copyLink"), url = document.getElementById("copyUrl");
+  if (!btn) return;
+  btn.addEventListener("click", function () {
+    var link = "https://memurol.github.io/indir/";
+    function shown() { url.style.display = "block"; }
+    if (navigator.clipboard && navigator.clipboard.writeText) {
+      navigator.clipboard.writeText(link).then(function () {
+        btn.textContent = "Kopyalandı, Safari veya Chrome'a yapıştır";
+      }, shown);
+    } else { shown(); }
+  });
+})();
+</script>
 </body>
 </html>
