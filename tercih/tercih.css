@@ -305,3 +305,8 @@ details.t-others summary { cursor: pointer; padding: 14px 16px; font-weight: 600
 .t-extra{margin-top:16px;padding:12px;border:1px dashed var(--line,#d9d4c7);border-radius:12px}
 .t-extra .t-field{margin:4px 0 10px}
 .t-extra label.t-hint{display:block;margin-top:4px}
+
+/* Dönem kapalıyken satış bölümleri gizlenir */
+.kapali-goster { display: none; }
+.kapali .kapali-goster { display: block; }
+.kapali .donem { display: none !important; }

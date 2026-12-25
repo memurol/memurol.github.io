@@ -4,6 +4,7 @@
   const CONFIG = window.MO_CONFIG;
   if (CONFIG.ibanEnc && !CONFIG.iban) CONFIG.iban = atob(CONFIG.ibanEnc);
   const PLANS = window.MO_PLANS;
+  const CLOSED = Date.now() > Date.parse(CONFIG.closes); // dönem bitti: satış ekranı gizli (index.html başındaki kural ile aynı)
 
   const IL = 'Adana,Adıyaman,Afyonkarahisar,Ağrı,Aksaray,Amasya,Ankara,Antalya,Ardahan,Artvin,Aydın,Balıkesir,Bartın,Batman,Bayburt,Bilecik,Bingöl,Bitlis,Bolu,Burdur,Bursa,Çanakkale,Çankırı,Çorum,Denizli,Diyarbakır,Düzce,Edirne,Elazığ,Erzincan,Erzurum,Eskişehir,Gaziantep,Giresun,Gümüşhane,Hakkari,Hatay,Iğdır,Isparta,İstanbul,İzmir,Kahramanmaraş,Karabük,Karaman,Kars,Kastamonu,Kayseri,Kırıkkale,Kırklareli,Kırşehir,Kilis,Kocaeli,Konya,Kütahya,Malatya,Manisa,Mardin,Mersin,Muğla,Muş,Nevşehir,Niğde,Ordu,Osmaniye,Rize,Sakarya,Samsun,Siirt,Sinop,Sivas,Şanlıurfa,Şırnak,Tekirdağ,Tokat,Trabzon,Tunceli,Uşak,Van,Yalova,Yozgat,Zonguldak'.split(',');
   const SCORE = { 'Ortaöğretim': 'P94', 'Ön lisans': 'P93', 'Lisans': 'P3', 'Yüksek lisans': 'P3' };
@@ -491,6 +492,9 @@
     soru: () => contactWa(['Merhaba, tercih hakkında kısa bir sorum var:', '', ...(st.done ? ['(Ön analiz bilgilerim)', ...profileLines()] : [])].join('\n')),
     haber: () => contactWa(['Merhaba, KPSS 2026/2 kılavuzu yayımlanınca tercih raporu için bana haber verir misiniz?', ...profileLines()].join('\n')),
   };
+  HELP.sonraki = () => contactWa('Merhaba, sonraki KPSS tercih dönemi açılınca bana haber verir misiniz?');
+  HELP.musteri = () => contactWa('Merhaba, aldığım tercih raporuyla ilgili yazıyorum:');
+  HELP.genel = () => contactWa('Merhaba, bir sorum var:');
   /** WhatsApp'a yönlendirmeden önce ne istediğini seçtirir: hızlı soru, haber ver, rapor */
   function openHelp() {
     const item = (href, ic, t, sub, attrs = '') => `<a class="t-help-opt" href="${href}" ${attrs}><span class="t-help-ic">${ic}</span><span><b>${t}</b><small>${sub}</small></span><span aria-hidden="true">›</span></a>`;
@@ -517,7 +521,7 @@
   });
   if (CONFIG.whatsapp) {
     const bub = document.createElement('a');
-    bub.className = 't-wa-bubble'; bub.href = '#'; bub.dataset.help = ''; bub.setAttribute('aria-label', "WhatsApp'tan yaz");
+    bub.className = 't-wa-bubble'; bub.href = '#'; bub.dataset.help = CLOSED ? 'genel' : ''; bub.setAttribute('aria-label', "WhatsApp'tan yaz");
     bub.innerHTML = `${WA_ICON}<span>Soru sor</span>`;
     document.body.appendChild(bub);
   }

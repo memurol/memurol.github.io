@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<title>KPSS 2026/2 Tercih Raporu · MemurOl</title>
+<title>KPSS Tercih Raporu · MemurOl</title>
 <meta name="description" content="Puanına, bölümüne ve istediğin şehirlere göre sana özel KPSS merkezi atama tercih listesi. Akıllı sıralama, güvence tercihleri ve nitelik kodu kontrolü.">
 <meta property="og:title" content="KPSS 2026/2 Tercih Raporu · MemurOl">
 <meta property="og:description" content="Puanına göre sana özel tercih listesi: hedef, gerçekçi ve güvence kadroları doğru sırada.">
@@ -13,18 +13,53 @@
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:wght@400;500;600;700&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="/assets/site.css">
-<link rel="stylesheet" href="tercih.css?v=202612192000">
+<link rel="stylesheet" href="tercih.css?v=202612260100">
+<script src="config.js?v=202612201400"></script>
+<script>if (Date.now() > Date.parse(window.MO_CONFIG.closes)) document.documentElement.classList.add('kapali');</script>
 </head>
 <body>
-<div class="t-topbar" id="topbar" hidden><div class="wrap"><span>📢 <b>ÖSYM kılavuzu henüz yayımlanmadı.</b> Bilgilerini şimdi bırak, kılavuz çıktığı gün raporun ilk hazırlansın.</span> <a href="#basla">Sıraya gir →</a></div></div>
+<div class="t-topbar donem" id="topbar" hidden><div class="wrap"><span>📢 <b>ÖSYM kılavuzu henüz yayımlanmadı.</b> Bilgilerini şimdi bırak, kılavuz çıktığı gün raporun ilk hazırlansın.</span> <a href="#basla">Sıraya gir →</a></div></div>
 <header class="site"><div class="wrap">
   <a class="brand" href="/"><img src="/assets/mark.png" alt="" width="40" height="31"><span>Memur<b>Ol</b></span></a>
-  <nav class="site" aria-label="Site"><a href="#basla">Ön analiz</a><a href="#rehber">Rehber</a><a href="#sss">SSS</a></nav>
+  <nav class="site donem" aria-label="Site"><a href="#basla">Ön analiz</a><a href="#rehber">Rehber</a><a href="#sss">SSS</a></nav>
 </div></header>
 
 <main class="t">
+  <!-- DÖNEM KAPALI: config.js'teki "closes" geçince kendiliğinden görünür; yeni dönem tarihleri girilince satış ekranı geri gelir -->
+  <section class="t-hero kapali-goster"><div class="wrap">
+    <p class="t-pill">KPSS 2026/2</p>
+    <h1>Tercihler 24 Aralık'ta sona erdi.</h1>
+    <p class="lead">Yeni rapor siparişi almıyoruz. Daha önce aldığın raporun linki çalışmaya devam eder.</p>
+    <div class="t-cta-row">
+      <a class="btn btn-gold btn-lg" href="/indir/">Açık kurum ilanlarını gör</a>
+      <span class="t-cta-note">MemurOl uygulaması, ücretsiz</span>
+    </div>
+    <p class="t-hero-ask"><a href="https://sonuc.osym.gov.tr" rel="noopener">ÖSYM sonuç sayfasını aç</a></p>
+  </div></section>
+  <section class="wrap kapali-goster">
+    <h2>Yeni dönemi beklemeden başvurabilirsin</h2>
+    <p class="t-sub">Belediyeler, bakanlıklar ve üniversiteler yıl boyunca kendi ilanlarıyla da personel alıyor.</p>
+    <div class="grid">
+      <div class="card"><h3>Sana uyanı bul</h3><p>İlanlar öğrenimin, bölümün ve KPSS puanınla karşılaştırılır.</p></div>
+      <div class="card"><h3>Şartını kontrol et</h3><p>Her şartı ilandaki asıl cümlesiyle görürsün.</p></div>
+      <div class="card"><h3>Son günü kaçırma</h3><p>Takip ettiğin ilanın başvuru süresi dolmadan hatırlatma alırsın.</p></div>
+    </div>
+    <h2>Sonuçlar açıklanınca</h2>
+    <ol class="steps">
+      <li><b>Sonucunu ÖSYM'den öğren.</b> Sonuç tarihini ÖSYM duyurur.</li>
+      <li><b>Yerleştiysen kurumun duyurusunu takip et.</b> İstenen belgeler ve tarihler kurumdan kuruma değişir.</li>
+      <li><b>Yerleşemediysen kurum ilanlarına bak.</b> KPSS puanınla başvurabileceğin alımlar sürüyor.</li>
+    </ol>
+    <div class="card">
+      <h3>Bize yaz</h3>
+      <p>Sonraki tercih döneminin tarihi henüz açıklanmadı. İstersen açılınca sana haber verelim.</p>
+      <div class="t-contact-row"><a class="btn btn-wa" href="#" data-help="sonraki">Sonraki dönem için haber ver</a>
+      <a class="btn btn-ghost" href="#" data-help="musteri">Raporumla ilgili yaz</a></div>
+    </div>
+  </section>
+
   <!-- HERO -->
-  <section class="t-hero"><div class="wrap">
+  <section class="t-hero donem"><div class="wrap">
     <p class="t-pill" id="phasePill">KPSS 2026/2 · Tercihler 17–24 Aralık</p>
     <h1>Puanına göre <span>doğru sıralanmış</span> tercih listen hazır olsun.</h1>
     <p class="lead">Bölümüne uyan kadroları ayıklarız, geçmiş taban puanlarıyla şansını hesaplarız ve listeni hedef, gerçekçi ve güvence kadrolarıyla doğru sıraya koyarız. Sen sadece kodları AİS'e girersin.</p>
@@ -43,7 +78,7 @@
   </div></section>
 
   <!-- ONBOARDING -->
-  <section class="wrap" id="basla">
+  <section class="wrap donem" id="basla">
     <h2>Ücretsiz ön analiz</h2>
     <p class="t-sub" id="baslaSub">6 kısa soru: sana uygun kadro sayısını ve şansını hemen gör.</p>
     <div class="t-wait" id="waitBox" hidden>
@@ -62,7 +97,7 @@
   </section>
 
   <!-- ÖRNEK -->
-  <section class="wrap t-sample">
+  <section class="wrap t-sample donem">
     <div class="t-sample-txt">
       <h2>Raporun böyle görünür</h2>
       <p>Kişiye özel rapor linki WhatsApp'tan gelir: telefonundan açarsın, kodları tek dokunuşla kopyalayıp AİS'e girersin, istersen PDF kaydedersin.</p>
@@ -78,7 +113,7 @@
   </section>
 
   <!-- NEDEN -->
-  <section class="wrap">
+  <section class="wrap donem">
     <h2>Tercihte en sık yapılan 3 hata</h2>
     <div class="grid t-mistakes">
       <div class="card"><span class="t-ic danger">!</span><h3>Güvence tercihi koymamak</h3><p>Hepsi zor kadro olan liste boşa gider. Puanın hiçbirine yetmezse hiçbir yere yerleşemezsin.</p></div>
@@ -88,7 +123,7 @@
   </section>
 
   <!-- NASIL -->
-  <section class="wrap">
+  <section class="wrap donem">
     <h2>Nasıl çalışır?</h2>
     <ol class="steps">
       <li><b>Ön analizi doldur.</b> Öğrenim düzeyin, bölümün, puanın ve şehirlerin.</li>
@@ -104,14 +139,14 @@
   </section>
 
   <!-- REHBER -->
-  <section class="wrap" id="rehber">
+  <section class="wrap donem" id="rehber">
     <h2>Adım adım merkezi atama</h2>
     <ol class="steps" id="guideSteps"></ol>
     <div class="grid" id="guideRules"></div>
   </section>
 
   <!-- SSS -->
-  <section class="wrap" id="sss">
+  <section class="wrap donem" id="sss">
     <h2>Sık sorulan sorular</h2>
     <div id="faq"></div>
     <div class="card t-ask">
@@ -134,15 +169,14 @@
   </form>
 </dialog>
 
-<a class="t-fab" id="fab" href="#basla">Ön analizi başlat</a>
+<a class="t-fab donem" id="fab" href="#basla">Ön analizi başlat</a>
 
 <footer class="site"><div class="wrap">
   © 2026 VB Tech Labs · <a href="sozlesme/">Satış sözleşmesi ve iade</a> · <a href="sozlesme/#kvkk">KVKK</a> · <a href="/gizlilik/">Gizlilik</a> · <a href="/kosullar/">Kullanım koşulları</a> · <a href="/destek/">Destek</a>
 </div></footer>
 
-<script src="config.js?v=202612201400"></script>
 <script src="data.js?v=202612200100"></script>
 <script src="motor.js?v=202612201800"></script>
-<script src="app.js?v=202612201800"></script>
+<script src="app.js?v=202612260100"></script>
 </body>
 </html>
