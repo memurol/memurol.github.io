@@ -1,0 +1,89 @@
+<!doctype html>
+<html lang="tr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>MemurOl Hazırlık: tercih, klavye ve mülakat</title>
+<meta name="description" content="Puanın kaç kadroya yetiyor? Klavyen kâtiplik sınavına hazır mı? Sözlüde ne sorulur? Üyelik açmadan tarayıcıda dene.">
+<meta property="og:title" content="Memurluğa hazır mısın? · MemurOl Hazırlık">
+<meta property="og:description" content="Puanın kaç kadroya yeter? Klavyeni ve sözlü bilgini ölç. Üyelik yok.">
+<meta property="og:image" content="https://memurol.github.io/assets/mark.png">
+<meta property="og:url" content="https://memurol.github.io/hazirlik/">
+<meta name="theme-color" content="#0b3a8f">
+<meta name="apple-itunes-app" content="app-id=6838327121">
+<link rel="icon" href="/assets/favicon.png">
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:wght@400;500;600;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="/assets/site.css">
+<link rel="stylesheet" href="hazirlik.css?v=202701011300">
+</head>
+<body>
+<header class="site"><div class="wrap">
+  <a class="brand" href="/"><img src="/assets/mark.png" alt="" width="40" height="31"><span>Memur<b>Ol</b> Hazırlık</span></a>
+  <a class="indir" href="/indir/">İndir</a>
+</div></header>
+
+<main>
+  <section class="ust"><div class="wrap">
+    <h1>Memurluğa <em>hazır mısın?</em></h1>
+    <p class="lead">Puanını, klavyeni ve sözlü bilgini burada ölç. Üyelik yok.</p>
+    <div class="sekmeler" role="tablist" aria-label="Denemeler">
+      <button role="tab" id="s-tercih" aria-controls="p-tercih" data-tab="tercih"><svg viewBox="0 0 48 48" aria-hidden="true"><path d="M6 41h36" stroke="#9DB7DE" stroke-width="3" stroke-linecap="round"/><rect x="8" y="27" width="8" height="12" rx="2.500" fill="#F0685C"/><rect x="20" y="19" width="8" height="20" rx="2.500" fill="#F2C46B"/><rect x="32" y="10" width="8" height="29" rx="2.500" fill="#3CB878"/></svg><span><b>Tercih</b><small>Puanın nereye yeter?</small></span></button>
+      <button role="tab" id="s-klavye" aria-controls="p-klavye" data-tab="klavye"><svg viewBox="0 0 48 48" aria-hidden="true"><rect x="4" y="13" width="40" height="24" rx="5" fill="#DCE6F5"/><path d="M10 20h3M17 20h3M24 20h3M31 20h3M38 20h1M12 26h3M19 26h3M26 26h3M33 26h3" stroke="#1F5BD6" stroke-width="3.600" stroke-linecap="round"/><path d="M15 32h18" stroke="#F2C46B" stroke-width="3.600" stroke-linecap="round"/></svg><span><b>Klavye</b><small>1 dakikada kaç kelime?</small></span></button>
+      <button role="tab" id="s-mulakat" aria-controls="p-mulakat" data-tab="mulakat"><svg viewBox="0 0 48 48" aria-hidden="true"><path d="M6 9h26a4 4 0 014 4v11a4 4 0 01-4 4H18l-8 7v-7H6a4 4 0 01-4-4V13a4 4 0 014-4z" fill="#5B8DEF"/><path d="M10 16h18M10 21.500h11" stroke="#fff" stroke-width="2.800" stroke-linecap="round"/><circle cx="37" cy="33" r="9" fill="#3CB878"/><path d="M33 33.200l3 3 5.500-6" fill="none" stroke="#fff" stroke-width="2.800" stroke-linecap="round" stroke-linejoin="round"/></svg><span><b>Mülakat</b><small>5 sözlü sorusu</small></span></button>
+    </div>
+  </div></section>
+
+  <div class="wrap">
+    <!-- TERCİH -->
+    <section role="tabpanel" id="p-tercih" aria-labelledby="s-tercih" class="panel">
+      <form id="robot" novalidate>
+        <fieldset><legend>Öğrenimin</legend><div class="secim">
+          <label><input type="radio" name="edu" value="Ortaöğretim"><span>Lise</span></label>
+          <label><input type="radio" name="edu" value="Ön lisans"><span>Ön lisans</span></label>
+          <label><input type="radio" name="edu" value="Lisans"><span>Lisans</span></label>
+        </div></fieldset>
+        <label class="alan genis">Bölümün<input name="program" list="progs" autocomplete="off" placeholder="Yazmaya başla, listeden seç"><datalist id="progs"></datalist></label>
+        <label class="alan"><span id="puanTuru">KPSS P93</span><input name="score" inputmode="decimal" autocomplete="off" placeholder="78,40"></label>
+        <label class="alan">İl (isteğe bağlı)<input name="city" list="iller" autocomplete="off" placeholder="Hepsi"><datalist id="iller"></datalist></label>
+        <p id="hata" class="hata" role="alert"></p>
+        <button class="btn btn-primary btn-block" id="hesapla">Kadrolarımı bul</button>
+      </form>
+      <div id="sonuc" class="sonuc" aria-live="polite" hidden></div>
+    </section>
+
+    <!-- KLAVYE -->
+    <section role="tabpanel" id="p-klavye" aria-labelledby="s-klavye" class="panel" hidden>
+      <div class="sayac"><div class="sr"><b id="k-sure">60</b>saniye</div><div class="ys"><b id="k-dogru">0</b>doğru</div><div class="kr"><b id="k-yanlis">0</b>yanlış</div></div>
+      <p id="k-metin" class="metin" aria-label="Yazılacak metin"></p>
+      <label class="alan">Yazmaya başlayınca süre işler<textarea id="k-yaz" rows="3" autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false" placeholder="Metni buraya yaz"></textarea></label>
+      <div id="k-sonuc" class="sonuc" aria-live="polite" hidden></div>
+    </section>
+
+    <!-- MÜLAKAT -->
+    <section role="tabpanel" id="p-mulakat" aria-labelledby="s-mulakat" class="panel" hidden>
+      <div id="m-kutu" aria-live="polite"></div>
+    </section>
+
+    <!-- UYGULAMA -->
+    <section class="app">
+      <h2>Devamı uygulamada</h2>
+      <div class="ekranlar" id="ekranlar" tabindex="0" aria-label="Uygulama ekranları"></div>
+      <a class="btn btn-gold btn-lg btn-block" href="/indir/">MemurOl’u indir</a>
+      <p class="kucuk" id="telegram" hidden></p>
+    </section>
+    <p class="kucuk">MemurOl bağımsız bir bilgilendirme uygulamasıdır; ÖSYM ya da başka bir kamu kurumuyla bağlantısı yoktur. Resmî tercih yalnızca <a href="https://ais.osym.gov.tr" rel="noopener">ais.osym.gov.tr</a> üzerinden yapılır. Burada yazdıkların cihazında kalır.</p>
+  </div>
+</main>
+
+<footer class="site"><div class="wrap">
+  © 2027 VB Tech Labs · <a href="/gizlilik/">Gizlilik</a> · <a href="/kosullar/">Kullanım koşulları</a> · <a href="/destek/">Destek</a> · <a href="/tercih/sozlesme/">Önceki rapor siparişleri</a>
+</div></footer>
+<script src="/tercih/config.js?v=202701011300"></script>
+<script src="/tercih/data.js?v=202612200100"></script>
+<script src="/tercih/motor.js?v=202612201800"></script>
+<script src="veri.js?v=202701011300"></script>
+<script src="robot.js?v=202701011300"></script>
+<script src="araclar.js?v=202701011300"></script>
+</body>
+</html>

@@ -75,6 +75,6 @@
 
   // ---- uygulama ekranları
   const E = [['ilan', 'Şartların tek tek', 'Uygun musun, hemen gör'], ['ilanlar', 'İlan haritası', 'Belediye, üniversite, hastane, İŞKUR'], ['takibim', 'Son gün takibi', 'Kapanmadan hatırlatır'], ['klavye', 'Klavye testi', '3 dakikalık kâtiplik denemesi', 1], ['maas', 'Maaş ve kira', 'Hangi ilde elinde ne kalır?', 1], ['profil', 'Aile profilleri', 'Eşin ve kardeşin için de bak', 1]];
-  $('#ekranlar').innerHTML = E.map(([f, t, s, y]) => '<figure><div class="tel"><img src="/assets/dene/' + f + '.webp" width="440" height="956" loading="lazy" alt="' + t + ' ekranı"></div><figcaption>' + (y && !CONFIG.yeniSurum ? '<i>Yeni sürümde</i>' : '') + '<b>' + t + '</b>' + s + '</figcaption></figure>').join('');
+  $('#ekranlar').innerHTML = E.map(([f, t, s, y]) => '<figure><div class="tel"><img src="/assets/hazirlik/' + f + '.webp" width="440" height="956" loading="lazy" alt="' + t + ' ekranı"></div><figcaption>' + (y && !CONFIG.yeniSurum ? '<i>Yeni sürümde</i>' : '') + '<b>' + t + '</b>' + s + '</figcaption></figure>').join('');
   if (/^https:\/\/t\.me\//.test(CONFIG.telegram || '')) { $('#telegram').hidden = false; $('#telegram').innerHTML = '<a href="' + esc(CONFIG.telegram) + '" rel="noopener">Telegram kanalımıza katıl</a>'; }
 })();

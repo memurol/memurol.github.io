@@ -5,6 +5,8 @@ html, body { overflow-x: clip; }
 main { padding: 0 0 56px; }
 [hidden] { display: none !important; }
 header.site .wrap { flex-wrap: nowrap; }
+.brand { white-space: nowrap; }
+@media (max-width: 400px) { .brand { font-size: 19px; } }
 .indir { font-size: 15px; font-weight: 600; text-decoration: none; background: var(--soft); padding: 10px 16px; border-radius: 99px; white-space: nowrap; }
 .ust { background: radial-gradient(110% 90% at 100% 0%, #1d56c4 0%, #0b3a8f 48%, #072763 100%); padding: 36px 0 88px; }
 .ust h1 { color: #fff; font-size: clamp(32px, 7vw, 48px); line-height: 1.05; letter-spacing: -.035em; }
