@@ -4,12 +4,32 @@
   const $ = (s) => document.querySelector(s);
   const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
 
+  // ---- uygulama ekranları: seçili sekmenin konusu başta, herkesin kullandıkları sonda
+  const E = {
+    risk: ['Tercih Risk Analizi', 'Hangi tercihin güçlü, hangisi riskli?', 1],
+    taban: ['Taban puanlar', 'Puanın kaç kadroya yetiyordu?'],
+    klavye: ['Klavye testi', '3 dakikalık kâtiplik denemesi', 1],
+    sinav: ['Sözlü hazırlık', '5 konudan 100 soru, süreli deneme'],
+    kartlar: ['Hap bilgiler', 'Günde 5 kartla tekrar', 1],
+    ilan: ['Şartların tek tek', 'Uygun musun, hemen gör'],
+    ilanlar: ['İlan haritası', 'Belediye, üniversite, hastane, İŞKUR'],
+    takibim: ['Son gün takibi', 'Kapanmadan hatırlatır'],
+    maas: ['Maaş ve kira', 'Hangi ilde elinde ne kalır?', 1],
+  };
+  const SIRA = { tercih: ['risk', 'taban', 'ilan', 'ilanlar', 'takibim', 'maas'], klavye: ['klavye', 'sinav', 'ilan', 'ilanlar', 'takibim'], mulakat: ['sinav', 'kartlar', 'klavye', 'ilan', 'takibim'] };
+  const ekranlar = (ad) => {
+    const g = $('#ekranlar');
+    g.innerHTML = SIRA[ad].map((f) => { const [t, s, y] = E[f]; return '<figure><div class="tel"><img src="/assets/hazirlik/' + f + '.webp?v=2" width="440" height="956" loading="lazy" alt="' + t + ' ekranı"></div><figcaption>' + (y && !CONFIG.yeniSurum ? '<i>Yeni sürümde</i>' : '') + '<b>' + t + '</b>' + s + '</figcaption></figure>'; }).join('');
+    g.scrollLeft = 0;
+  };
+
   // ---- sekmeler
   const tabs = [...document.querySelectorAll('[data-tab]')];
   const ac = (ad, odak) => tabs.forEach((t) => {
     const on = t.dataset.tab === ad;
     t.setAttribute('aria-selected', on); t.tabIndex = on ? 0 : -1;
     $('#p-' + t.dataset.tab).hidden = !on;
+    if (on) ekranlar(ad);
     if (on && odak) t.focus();
   });
   tabs.forEach((t, i) => {
@@ -73,8 +93,5 @@
   };
   soru();
 
-  // ---- uygulama ekranları
-  const E = [['ilan', 'Şartların tek tek', 'Uygun musun, hemen gör'], ['ilanlar', 'İlan haritası', 'Belediye, üniversite, hastane, İŞKUR'], ['takibim', 'Son gün takibi', 'Kapanmadan hatırlatır'], ['klavye', 'Klavye testi', '3 dakikalık kâtiplik denemesi', 1], ['maas', 'Maaş ve kira', 'Hangi ilde elinde ne kalır?', 1], ['profil', 'Aile profilleri', 'Eşin ve kardeşin için de bak', 1]];
-  $('#ekranlar').innerHTML = E.map(([f, t, s, y]) => '<figure><div class="tel"><img src="/assets/hazirlik/' + f + '.webp" width="440" height="956" loading="lazy" alt="' + t + ' ekranı"></div><figcaption>' + (y && !CONFIG.yeniSurum ? '<i>Yeni sürümde</i>' : '') + '<b>' + t + '</b>' + s + '</figcaption></figure>').join('');
   if (/^https:\/\/t\.me\//.test(CONFIG.telegram || '')) { $('#telegram').hidden = false; $('#telegram').innerHTML = '<a href="' + esc(CONFIG.telegram) + '" rel="noopener">Telegram kanalımıza katıl</a>'; }
 })();
