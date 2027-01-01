@@ -1,12 +1,6 @@
-/* Tercih Raporu ayarları: ödeme, iletişim ve satıcı bilgileri yalnızca burada değişir. */
+/* Web deneme sayfası ayarları. Tercih Raporu satışı 24 Aralık 2026’da bitti; seller ve MO_PLANS yalnızca eski sözleşme sayfası için durur. */
 window.MO_CONFIG = {
-  iban: '', // çalışırken ibanEnc'ten çözülür
-  ibanEnc: 'VFI5MSAwMDAxIDUwMDEgNTgwMCA3MzU3IDkzNzUgNzI=', // IBAN base64 (arama motorları/botlar düz metin görmesin)
-  ibanName: 'Veysel Bilici', // hesap sahibi (alıcı adı)
-  bank: 'VakıfBank', // banka adı, ör. 'Ziraat Bankası'
-  whatsapp: '905459594284', // ülke koduyla, boşluksuz: '905xxxxxxxxx'
   email: 'bilicisoftwaree@gmail.com',
-  hours: 'Her gün 09.00–23.00',
   seller: {
     name: 'Veysel Bilici', // satıcının adı soyadı ya da ticari unvanı
     address: 'İpekyolu / Van (açık adres talep hâlinde e-posta ile bildirilir)', // tebligat adresi
@@ -14,8 +8,13 @@ window.MO_CONFIG = {
   },
   supabaseUrl: 'https://rhddiohcsjpcmqgrtoky.supabase.co',
   supabaseKey: 'sb_publishable_ZOhHIu2uqjKmIssxjJQNCA_A5905xdU', // herkese açık anahtar (uygulamada da gömülü)
-  opens: '2026-12-17T00:00:00+03:00',
-  closes: '2026-12-24T23:59:00+03:00',
+  // Açık dönem varsa önce o, yoksa listenin sonuncusu hesaplanır. Yeni dönem gelince başa ekle.
+  donemler: [
+    { id: 'KPSS-2026/3', ad: 'KPSS 2026/3 · Sağlık Bakanlığı', kapanis: '2027-01-07T23:59:00+03:00', soru: 'Bir de Sağlık Bakanlığı kadrolarına bak (2026/3)' },
+    { id: 'KPSS-2026/2', ad: 'KPSS 2026/2 · tüm kurumlar', kapanis: '2026-12-24T23:59:00+03:00', soru: 'Bir de diğer kurumlara bak (2026/2)' },
+  ],
+  yeniSurum: false, // 1.2.0 iki mağazada da yayınlanınca true: "Yeni sürümde" etiketleri kalkar
+  telegram: '', // ileride 'https://t.me/...' yazılırsa sayfada Telegram bağlantısı görünür
 };
 
 window.MO_PLANS = [

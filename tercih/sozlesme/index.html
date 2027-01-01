@@ -18,13 +18,14 @@
 <body>
 <header class="site"><div class="wrap">
   <a class="brand" href="/"><img src="/assets/mark.png" alt="" width="40" height="31"><span>Memur<b>Ol</b></span></a>
-  <nav class="site" aria-label="Site"><a href="/tercih/">Tercih Raporu</a><a href="/destek/">Destek</a></nav>
+  <nav class="site" aria-label="Site"><a href="/tercih/">Dene</a><a href="/destek/">Destek</a></nav>
 </div></header>
 <main><div class="wrap">
   <h1>Satış sözleşmesi ve iade</h1>
   <p class="meta">MemurOl Tercih Raporu hizmeti · Son güncelleme: 17 Aralık 2026</p>
   <div class="toc"><a href="#on-bilgilendirme">Ön bilgilendirme</a><a href="#mesafeli-satis">Mesafeli satış sözleşmesi</a><a href="#iade">İade ve cayma</a><a href="#kvkk">KVKK aydınlatma</a></div>
 
+  <div class="note"><strong>Satış sona erdi.</strong> 24 Aralık 2026’dan beri yeni sipariş alınmıyor. Bu sayfa önceki siparişler için duruyor; rapor linkin çalışmaya devam eder. WhatsApp hattı kapandı: siparişinle ilgili her konuda <a href="mailto:bilicisoftwaree@gmail.com">bilicisoftwaree@gmail.com</a> adresine yaz.</div>
   <div class="note"><strong>Kısaca:</strong> Ödemeyi havale/EFT ile yaparsın, raporun onaydan sonra 24 saat içinde WhatsApp'tan gelir. Rapor teslim edilmeden önce vazgeçersen ücretin tamamını iade ederiz. Rapor yerleşme garantisi değildir; resmî tercih yalnızca ais.osym.gov.tr'den yapılır.</div>
 
   <section id="on-bilgilendirme">
@@ -34,11 +35,10 @@
       <tr><td>Ad soyad / unvan</td><td><span class="fill" data-c="seller.name" data-label="Satıcı adı"></span></td></tr>
       <tr><td>Adres</td><td><span class="fill" data-c="seller.address" data-label="Adres"></span></td></tr>
       <tr><td>Vergi bilgisi</td><td><span class="fill" data-c="seller.taxNo" data-label="-"></span></td></tr>
-      <tr><td>Telefon / WhatsApp</td><td><span class="fill" data-c="whatsappPretty" data-label="Telefon"></span></td></tr>
       <tr><td>E-posta</td><td><span class="fill" data-c="email" data-label="E-posta"></span></td></tr>
     </table>
     <h3>Hizmetin temel nitelikleri</h3>
-    <p>KPSS merkezi yerleştirme döneminde, alıcının bildirdiği öğrenim düzeyi, bölüm, KPSS puanı, şehir tercihleri ve önceliğine göre; ÖSYM'nin yayımladığı kadro tabloları ve geçmiş dönem taban puanları kullanılarak hazırlanan kişiye özel tercih raporu ve seçilen pakete göre WhatsApp üzerinden yazılı soru-cevap desteği. Paket içerikleri, <a href="/tercih/#basla">ön analizden sonra</a> sipariş ekranında yazılıdır.</p>
+    <p>KPSS merkezi yerleştirme döneminde, alıcının bildirdiği öğrenim düzeyi, bölüm, KPSS puanı, şehir tercihleri ve önceliğine göre; ÖSYM'nin yayımladığı kadro tabloları ve geçmiş dönem taban puanları kullanılarak hazırlanan kişiye özel tercih raporu ve seçilen pakete göre WhatsApp üzerinden yazılı soru-cevap desteği. Paket içerikleri, ön analizden sonra sipariş ekranında yazılıdır.</p>
     <h3>Fiyat ve ödeme</h3>
     <table id="prices"></table>
     <p>Fiyatlar tek seferliktir; abonelik ya da otomatik yenileme yoktur. Ödeme, sipariş sırasında gösterilen IBAN'a banka havalesi/EFT ile yapılır. Kart bilgisi istenmez ve alınmaz.</p>
@@ -82,12 +82,12 @@
     </table>
   </section>
 </div></main>
-<footer class="site"><div class="wrap">© 2026 VB Tech Labs · <a href="/tercih/">Tercih Raporu</a> · <a href="/gizlilik/">Gizlilik</a> · <a href="/destek/">Destek</a></div></footer>
-<script src="../config.js?v=202612201400"></script>
+<footer class="site"><div class="wrap">© 2026 VB Tech Labs · <a href="/tercih/">Dene</a> · <a href="/gizlilik/">Gizlilik</a> · <a href="/destek/">Destek</a></div></footer>
+<script src="../config.js?v=202701011300"></script>
 <script>
   (function () {
-    var C = window.MO_CONFIG, w = C.whatsapp;
-    var vals = { email: C.email, whatsappPretty: w ? '+' + w.replace(/^(\d{2})(\d{3})(\d{3})(\d{2})(\d{2})$/, '$1 $2 $3 $4 $5') : '' };
+    var C = window.MO_CONFIG;
+    var vals = { email: C.email };
     document.querySelectorAll('[data-c]').forEach(function (el) {
       var k = el.getAttribute('data-c'), v = k.indexOf('seller.') === 0 ? C.seller[k.slice(7)] : vals[k];
       if (v) el.textContent = v;

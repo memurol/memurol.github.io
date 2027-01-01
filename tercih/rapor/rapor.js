@@ -695,7 +695,7 @@ exports.buildPortfolio = buildPortfolio;
     (async () => {
       const st = $('#status');
       const [body, sig] = location.hash.slice(1).split('.');
-      const fail = (m) => { $('#report').hidden = false; $('#report').innerHTML = `<div class="card" style="max-width:560px;margin:40px auto;padding:24px"><h2>Rapor açılamadı</h2><p>${m}</p><p><a href="https://wa.me/${C.whatsapp}">WhatsApp'tan bize yaz</a></p></div>`; };
+      const fail = (m) => { $('#report').hidden = false; $('#report').innerHTML = `<div class="card" style="max-width:560px;margin:40px auto;padding:24px"><h2>Rapor açılamadı</h2><p>${m}</p><p><a href="mailto:${C.email}">Bize e-posta yaz</a></p></div>`; };
       if (!body || !sig) return fail('Bağlantı eksik. Sana gönderilen linkin tamamını açtığından emin ol.');
       try {
         const key = await crypto.subtle.importKey('jwk', window.MO_VERIFY, ALG, false, ['verify']);
